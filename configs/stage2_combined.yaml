@@ -1,0 +1,127 @@
+# Конфигурация для Stage 2: Fine-tuning на PlantVillage + PlantDoc
+# ====================================================================
+
+# Общие настройки
+experiment_name: "stage2_combined"
+seed: 42
+device: "xpu"  # Intel Arc B580
+
+# Пути к данным
+data:
+  root_dir: "src/data/raw"
+  plantvillage_dir: "src/data/raw/plantvillage"
+  plantdoc_dir: "src/data/raw/plantdoc"
+  tomatovillage_dir: "src/data/raw/Tomato-Village"
+
+  # Объединяем PlantVillage + PlantDoc
+  use_combined_dataset: true
+
+  # Split для объединенной выборки (70/15/15)
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+
+  # Аугментации
+  image_size: 224
+  use_augmentation: true
+
+# Модель
+model:
+  name: "convnext_tiny"
+  pretrained: false  # Загружаем из Stage 1
+  pretrained_checkpoint: "checkpoints/stage1/stage1_plantvillage_best.pth"
+  num_classes: null  # Из Unified Label Encoder
+  drop_path_rate: 0.0  # Отключаем drop_path на маленьком датасете
+  freeze_backbone: false  # Fine-tuning всей модели
+
+# Обучение
+training:
+  # Этапы
+  stage: 2
+  dataset: "PlantVillage+PlantDoc"
+
+  # Гиперпараметры
+  num_epochs: 8  # Короткое обучение на маленьком PlantDoc (избегаем overfitting)
+  batch_size: 32
+
+  # Оптимизатор
+  optimizer:
+    name: "AdamW"
+    lr: 1e-4  # Меньше чем Stage 1
+    weight_decay: 0.01
+    betas: [0.9, 0.999]
+
+  # Learning Rate Scheduler
+  scheduler:
+    name: "CosineAnnealingLR"
+    warmup_epochs: 2  # Меньше warmup для коротких эпох
+    min_lr: 1e-6
+
+  # Mixed Precision
+  use_amp: false  # FP32 для стабильности на маленьком датасете
+  amp_dtype: "bfloat16"
+  use_grad_scaler: false
+
+  # Loss
+  criterion:
+    name: "FocalLoss"          # CrossEntropyLoss | FocalLoss
+    focal_gamma: 2.0
+    label_smoothing: 0.0
+    use_class_weights: true    # PV+PD объединённый датасет несбалансирован
+    weight_method: "effective_num"
+
+  # Gradient clipping
+  grad_clip_norm: 1.0
+
+# DataLoader
+dataloader:
+  num_workers: 0  # Windows
+  pin_memory: true
+  persistent_workers: false
+  prefetch_factor: 2
+
+# Intel Extension for PyTorch
+ipex:
+  enabled: true
+  optimize_model: true
+  optimize_dataloader: false
+
+# Валидация и чекпоинты
+validation:
+  val_every_n_epochs: 1
+  save_best_only: true
+  monitor_metric: "val_accuracy"
+  mode: "max"
+
+# Чекпоинты
+checkpoints:
+  save_dir: "checkpoints/stage2_combined"
+  save_last: true
+  save_top_k: 3
+
+# Логирование
+logging:
+  tensorboard: true
+  tensorboard_dir: "logs/tensorboard/stage2_combined"
+  csv_log: true
+  csv_log_path: "logs/csv/stage2_combined_training.csv"
+  log_every_n_steps: 10
+
+# Метрики
+metrics:
+  compute_on_train: false
+  compute_on_val: true
+  metrics_list:
+    - "accuracy"
+    - "precision_macro"
+    - "recall_macro"
+    - "f1_macro"
+    - "f1_weighted"
+  save_confusion_matrix: true
+  confusion_matrix_dir: "reports/confusion_matrices/stage2_combined"
+
+# Early Stopping
+early_stopping:
+  enabled: false
+  patience: 10
+  min_delta: 0.001

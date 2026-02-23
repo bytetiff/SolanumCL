@@ -1,0 +1,43 @@
+# PyTorch и Intel оптимизации
+torch>=2.0.0
+torchvision>=0.15.0
+intel-extension-for-pytorch>=2.0.0
+
+# Обработка данных
+numpy>=1.24.0
+pandas>=2.0.0
+pillow>=10.0.0
+scikit-learn>=1.3.0
+opencv-python>=4.8.0  # для Grad-CAM визуализации
+
+# Метрики и визуализация
+torchmetrics>=1.0.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+tensorboard>=2.13.0
+
+# Hugging Face (для ConvNeXt модели)
+transformers>=4.35.0
+accelerate>=0.24.0  # Для оптимизации загрузки моделей
+
+# Конфигурация
+hydra-core>=1.3.0
+omegaconf>=2.3.0
+pyyaml>=6.0
+
+# Дедупликация и анализ изображений
+imagehash>=4.3.1  # для perceptual hashing (pHash, dHash, aHash)
+tqdm>=4.65.0  # прогресс-бары
+
+# Отчеты
+fpdf2>=2.7.0  # для генерации PDF отчетов
+
+# Утилиты
+python-dotenv>=1.0.0
+colorlog>=6.7.0
+
+# Разработка и тестирование (опционально)
+pytest>=7.4.0
+black>=23.0.0
+flake8>=6.0.0
+mypy>=1.5.0

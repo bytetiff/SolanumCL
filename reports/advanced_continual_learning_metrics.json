@@ -1,0 +1,51 @@
+{
+  "forgetting_measure": {
+    "forgetting_per_task": {
+      "PlantDoc_stage3_tv": 0.27942
+    },
+    "average_forgetting": 0.27942,
+    "accuracy_matrix": [
+      [
+        0.99626,
+        0.99751,
+        0.9917,
+        0.99917
+      ],
+      [
+        0.0,
+        0.83824,
+        0.55882,
+        0.95588
+      ],
+      [
+        0.0,
+        0.0,
+        0.64859,
+        0.97397
+      ]
+    ]
+  },
+  "backward_transfer": {
+    "backward_transfer": {
+      "stage3_tomatovillage_only": {
+        "PlantVillage": -0.0045600000000000085,
+        "PlantDoc": -0.27942,
+        "average": -0.14199
+      },
+      "stage3_combined": {
+        "PlantVillage": 0.002909999999999968,
+        "PlantDoc": 0.11763999999999997,
+        "average": 0.06027499999999997
+      }
+    }
+  },
+  "forward_transfer": {
+    "forward_transfer": {
+      "note": "FWT requires random init baseline, not available in current experiment",
+      "estimated_pretrained_benefit": {
+        "PlantDoc": "Stage 2 PlantDoc-only used Stage 1 pretrained weights",
+        "TomatoVillage": "Stage 3 TV-only used Stage 2b pretrained weights"
+      }
+    }
+  }
+}
