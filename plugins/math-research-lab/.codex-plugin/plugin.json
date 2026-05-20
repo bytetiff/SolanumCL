@@ -1,0 +1,35 @@
+{
+  "name": "math-research-lab",
+  "version": "0.1.0",
+  "description": "General mathematical research audit plugin for formalization, proof checking, numerical validation, statistical testing, spectral geometry, concept disambiguation, and cautious concept discovery.",
+  "license": "MIT",
+  "keywords": [
+    "mathematics",
+    "research",
+    "proof-audit",
+    "numerical-validation",
+    "statistical-audit",
+    "concept-discovery",
+    "concept-disambiguation",
+    "machine-learning-theory"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Math Research Lab",
+    "shortDescription": "Audit mathematical ideas, derivations, experiments, and research hypotheses.",
+    "longDescription": "A Codex plugin for formalizing research problems, checking derivations, searching for counterexamples, validating numerical claims, analyzing statistical evidence, preventing concept substitution, and generating cautious candidate mathematical concepts. Domain adapters cover continual learning, PDE/PINN, hypernetworks, simplex decompositions, quantization, and optimization.",
+    "developerName": "Research Plugin",
+    "category": "Research",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Use Math Research Lab to formalize this research idea into objects, assumptions, proof obligations, counterexamples, and numerical tests.",
+      "Use Math Research Lab to audit this theorem or derivation and separate valid proof from unsupported intuition.",
+      "Use Math Research Lab to disambiguate this candidate concept and check whether it is merely a renamed known concept.",
+      "Use Math Research Lab with the continual-learning adapter to analyze whether positive BWT is valid and explainable.",
+      "Use Math Research Lab to audit whether SGFR improves both FAA and BWT, separating the metric decomposition from the replay mechanism."
+    ]
+  }
+}
