@@ -1,7 +1,7 @@
 {
   "name": "math-research-lab",
   "version": "0.1.0",
-  "description": "General mathematical research audit plugin for formalization, proof checking, numerical validation, statistical testing, spectral geometry, concept disambiguation, and cautious concept discovery.",
+  "description": "General mathematical research audit plugin for formalization, proof checking, numerical validation, statistical testing, spectral geometry, concept disambiguation, cautious concept discovery, and adversarial research judging.",
   "license": "MIT",
   "keywords": [
     "mathematics",
@@ -11,13 +11,15 @@
     "statistical-audit",
     "concept-discovery",
     "concept-disambiguation",
+    "research-judge",
+    "adversarial-review",
     "machine-learning-theory"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Math Research Lab",
-    "shortDescription": "Audit mathematical ideas, derivations, experiments, and research hypotheses.",
-    "longDescription": "A Codex plugin for formalizing research problems, checking derivations, searching for counterexamples, validating numerical claims, analyzing statistical evidence, preventing concept substitution, and generating cautious candidate mathematical concepts. Domain adapters cover continual learning, PDE/PINN, hypernetworks, simplex decompositions, quantization, and optimization.",
+    "shortDescription": "Audit mathematical ideas, derivations, experiments, hypotheses, and overclaims.",
+    "longDescription": "A Codex plugin for formalizing research problems, checking derivations, searching for counterexamples, validating numerical claims, analyzing statistical evidence, preventing concept substitution, generating cautious candidate mathematical concepts, and adversarially judging whether a result is supported or overstated. Domain adapters cover continual learning, PDE/PINN, hypernetworks, simplex decompositions, quantization, and optimization.",
     "developerName": "Research Plugin",
     "category": "Research",
     "capabilities": [
@@ -28,6 +30,7 @@
       "Use Math Research Lab to formalize this research idea into objects, assumptions, proof obligations, counterexamples, and numerical tests.",
       "Use Math Research Lab to audit this theorem or derivation and separate valid proof from unsupported intuition.",
       "Use Math Research Lab to disambiguate this candidate concept and check whether it is merely a renamed known concept.",
+      "Use Math Research Lab research-judge to attack this result, identify overclaim risks, find alternative explanations, and rank decisive next experiments.",
       "Use Math Research Lab with the continual-learning adapter to analyze whether positive BWT is valid and explainable.",
       "Use Math Research Lab to audit whether SGFR improves both FAA and BWT, separating the metric decomposition from the replay mechanism."
     ]
