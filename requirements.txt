@@ -19,6 +19,7 @@ tensorboard>=2.13.0
 # Hugging Face (для ConvNeXt модели)
 transformers>=4.35.0
 accelerate>=0.24.0  # Для оптимизации загрузки моделей
+timm>=0.9.0  # Для author-style ViT backbone в CODA-Prompt
 
 # Конфигурация
 hydra-core>=1.3.0

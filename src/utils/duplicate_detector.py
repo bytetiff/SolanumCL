@@ -1,12 +1,3 @@
-"""
-Модуль для обнаружения дубликатов изображений в датасетах.
-
-Использует два метода:
-1. SHA-1 хеш - для точных побайтовых дубликатов
-2. Perceptual Hash (pHash) - для визуально похожих изображений
-
-Author: Senior CV Engineer
-"""
 
 import hashlib
 import json
@@ -23,7 +14,6 @@ from tqdm import tqdm
 
 @dataclass
 class ImageInfo:
-    """Информация об изображении"""
     path: str
     dataset: str
     class_name: str
@@ -37,7 +27,6 @@ class ImageInfo:
 
 @dataclass
 class DuplicateReport:
-    """Отчет о дубликатах"""
     total_images: int
     exact_duplicates: int
     perceptual_duplicates: int
@@ -50,39 +39,23 @@ class DuplicateReport:
 
 
 class DuplicateDetector:
-    """
-    Детектор дубликатов изображений.
-
-    Использует SHA-1 для точных дубликатов и pHash для визуально похожих.
-    """
 
     def __init__(self, phash_threshold: int = 5):
-        """
-        Args:
-            phash_threshold: Порог расстояния Хэмминга для pHash (0-64).
-                            Меньше = более строгое совпадение.
-                            Рекомендуется: 5-10 для похожих изображений.
-        """
         self.phash_threshold = phash_threshold
         self.images_info: List[ImageInfo] = []
 
     def compute_sha1(self, image_path: Path) -> str:
-        """Вычисляет SHA-1 хеш файла"""
         sha1_hash = hashlib.sha1()
         with open(image_path, 'rb') as f:
-            # Читаем файл блоками для эффективности с большими файлами
             for chunk in iter(lambda: f.read(8192), b''):
                 sha1_hash.update(chunk)
         return sha1_hash.hexdigest()
 
     def compute_phash(self, image_path: Path) -> str:
-        """Вычисляет perceptual hash изображения"""
         try:
             with Image.open(image_path) as img:
-                # Конвертируем в RGB если необходимо
                 if img.mode not in ('RGB', 'L'):
                     img = img.convert('RGB')
-                # Вычисляем pHash
                 phash = imagehash.phash(img)
                 return str(phash)
         except Exception as e:
@@ -95,22 +68,8 @@ class DuplicateDetector:
         dataset_name: str,
         extensions: Tuple[str, ...] = ('.jpg', '.jpeg', '.png', '.JPG', '.JPEG', '.PNG')
     ) -> List[ImageInfo]:
-        """
-        Сканирует датасет и вычисляет хеши для всех изображений.
-
-        Args:
-            dataset_path: Путь к корню датасета
-            dataset_name: Название датасета (PlantVillage, PlantDoc, TomatoVillage)
-            extensions: Поддерживаемые расширения файлов
-
-        Returns:
-            Список информации об изображениях
-        """
         images = []
 
-        # Находим все изображения рекурсивно
-        # Используем set() для автоматического удаления дубликатов путей
-        # (на Windows файловая система case-insensitive, поэтому *.jpg и *.JPG найдут одни и те же файлы)
         image_files_set = set()
         for ext in extensions:
             image_files_set.update(dataset_path.rglob(f'*{ext}'))
@@ -124,11 +83,8 @@ class DuplicateDetector:
 
         for img_path in tqdm(image_files, desc=f"Обработка {dataset_name}"):
             try:
-                # Определяем класс по структуре папок
-                # Предполагается структура: dataset/[train|test|val]/class_name/image.jpg
                 parts = img_path.relative_to(dataset_path).parts
                 if len(parts) >= 2:
-                    # Если есть train/test/val
                     if parts[0] in ('train', 'test', 'val'):
                         class_name = parts[1] if len(parts) > 1 else 'unknown'
                     else:
@@ -136,7 +92,6 @@ class DuplicateDetector:
                 else:
                     class_name = 'unknown'
 
-                # Вычисляем хеши
                 sha1 = self.compute_sha1(img_path)
                 phash = self.compute_phash(img_path)
                 size = img_path.stat().st_size
@@ -158,18 +113,11 @@ class DuplicateDetector:
         return images
 
     def find_exact_duplicates(self) -> Dict[str, List[ImageInfo]]:
-        """
-        Находит точные дубликаты по SHA-1 хешу.
-
-        Returns:
-            Словарь {sha1_hash: [список дубликатов]}
-        """
         sha1_groups = defaultdict(list)
 
         for img_info in self.images_info:
             sha1_groups[img_info.sha1].append(img_info)
 
-        # Оставляем только группы с дубликатами (>1 изображения)
         duplicates = {
             sha1: imgs for sha1, imgs in sha1_groups.items()
             if len(imgs) > 1
@@ -178,20 +126,12 @@ class DuplicateDetector:
         return duplicates
 
     def find_perceptual_duplicates(self) -> Dict[str, List[ImageInfo]]:
-        """
-        Находит визуально похожие изображения по pHash.
-
-        Returns:
-            Словарь {phash: [список похожих изображений]}
-        """
         phash_groups = defaultdict(list)
 
-        # Группируем по точному pHash
         for img_info in self.images_info:
             if img_info.phash != "error":
                 phash_groups[img_info.phash].append(img_info)
 
-        # Ищем похожие хеши с учетом порога
         similar_groups = {}
         processed_hashes = set()
 
@@ -205,7 +145,6 @@ class DuplicateDetector:
             similar = [hash1]
             hash1_obj = imagehash.hex_to_hash(hash1)
 
-            # Сравниваем с остальными хешами
             for hash2 in phash_list[i+1:]:
                 if hash2 in processed_hashes:
                     continue
@@ -218,7 +157,6 @@ class DuplicateDetector:
                     processed_hashes.add(hash2)
 
             if len(similar) > 1 or len(phash_groups[hash1]) > 1:
-                # Объединяем все изображения из похожих групп
                 all_images = []
                 for h in similar:
                     all_images.extend(phash_groups[h])
@@ -233,38 +171,21 @@ class DuplicateDetector:
         self,
         duplicates: Dict[str, List[ImageInfo]]
     ) -> Dict[str, int]:
-        """
-        Анализирует дубликаты между датасетами.
-
-        Args:
-            duplicates: Группы дубликатов
-
-        Returns:
-            Статистика дубликатов между датасетами
-        """
         cross_stats = defaultdict(int)
 
         for imgs in duplicates.values():
             datasets = set(img.dataset for img in imgs)
             if len(datasets) > 1:
-                # Дубликаты найдены в разных датасетах
                 datasets_key = " <-> ".join(sorted(datasets))
                 cross_stats[datasets_key] += 1
 
         return dict(cross_stats)
 
     def generate_report(self) -> DuplicateReport:
-        """
-        Генерирует полный отчет о дубликатах.
-
-        Returns:
-            Объект DuplicateReport с результатами анализа
-        """
         print("\n" + "="*60)
         print("АНАЛИЗ ДУБЛИКАТОВ")
         print("="*60)
 
-        # Точные дубликаты
         exact_dups = self.find_exact_duplicates()
         exact_dup_count = sum(len(imgs) - 1 for imgs in exact_dups.values())
 
@@ -272,7 +193,6 @@ class DuplicateDetector:
         print(f"  - Групп дубликатов: {len(exact_dups)}")
         print(f"  - Всего дублирующихся изображений: {exact_dup_count}")
 
-        # Визуально похожие
         perceptual_dups = self.find_perceptual_duplicates()
         perceptual_dup_count = sum(len(imgs) - 1 for imgs in perceptual_dups.values())
 
@@ -280,7 +200,6 @@ class DuplicateDetector:
         print(f"  - Групп похожих изображений: {len(perceptual_dups)}")
         print(f"  - Всего похожих изображений: {perceptual_dup_count}")
 
-        # Межбазовые дубликаты
         cross_exact = self.analyze_cross_dataset_duplicates(exact_dups)
         cross_perceptual = self.analyze_cross_dataset_duplicates(perceptual_dups)
 
@@ -292,7 +211,6 @@ class DuplicateDetector:
         for datasets, count in cross_perceptual.items():
             print(f"  - {datasets}: {count} групп")
 
-        # Формируем отчет
         report = DuplicateReport(
             total_images=len(self.images_info),
             exact_duplicates=exact_dup_count,
@@ -312,21 +230,13 @@ class DuplicateDetector:
         return report
 
     def save_detailed_report(self, output_dir: Path):
-        """
-        Сохраняет подробные отчеты в CSV и JSON.
-
-        Args:
-            output_dir: Директория для сохранения отчетов
-        """
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        # 1. Сохраняем информацию о всех изображениях
         df_all = pd.DataFrame([img.to_dict() for img in self.images_info])
         all_images_path = output_dir / "all_images_info.csv"
         df_all.to_csv(all_images_path, index=False, encoding='utf-8-sig')
         print(f"\n[OK] Сохранена информация о всех изображениях: {all_images_path}")
 
-        # 2. Сохраняем точные дубликаты
         exact_dups = self.find_exact_duplicates()
         if exact_dups:
             exact_records = []
@@ -343,7 +253,6 @@ class DuplicateDetector:
             df_exact.to_csv(exact_path, index=False, encoding='utf-8-sig')
             print(f"[OK] Сохранены точные дубликаты: {exact_path}")
 
-        # 3. Сохраняем визуально похожие
         perceptual_dups = self.find_perceptual_duplicates()
         if perceptual_dups:
             perceptual_records = []
@@ -360,14 +269,12 @@ class DuplicateDetector:
             df_perceptual.to_csv(perceptual_path, index=False, encoding='utf-8-sig')
             print(f"[OK] Сохранены визуально похожие: {perceptual_path}")
 
-        # 4. Генерируем и сохраняем общий отчет
         report = self.generate_report()
         report_path = output_dir / "duplicate_report.json"
         with open(report_path, 'w', encoding='utf-8') as f:
             json.dump(report.to_dict(), f, indent=2, ensure_ascii=False)
         print(f"[OK] Сохранен общий отчет: {report_path}")
 
-        # 5. Создаем текстовый summary
         summary_path = output_dir / "summary.txt"
         with open(summary_path, 'w', encoding='utf-8') as f:
             f.write("="*60 + "\n")
