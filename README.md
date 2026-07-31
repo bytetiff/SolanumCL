@@ -1,97 +1,36 @@
-# Tomato Disease Classification — Continual Learning Research
+# Tomato Disease Classification — Class-Incremental Learning
 
-Исследование катастрофического забывания (Catastrophic Forgetting) при последовательном обучении ConvNeXt Tiny на трёх датасетах заболеваний томатов.
+Исследование методов **Class-Incremental Learning (Class-IL)** на датасете LeafNet:  
+88 классов болезней растений, 14 последовательных задач (crop-as-task протокол),  
+без доступа к идентификатору задачи во время инференса.
 
-Сравниваются две стратегии:
-- **Sequential Fine-tuning** (нижняя граница, Naive CL) — обучение по этапам без сохранения старых данных
-- **Joint Training** (верхняя граница) — совместное обучение на всех доступных данных
+---
+
+## Результаты (mean ± std, 10 прогонов)
+
+| Метод | PV | PD | TV | Avg Acc | BWT | ms/b1 |
+|-------|----|----|-----|---------|-----|-------|
+| Naive FT *(нижняя граница)* | 98.18% ± 0.40% | 28.48% ± 7.03% | 22.33% ± 4.23% | 49.66% | −7.03% | 7.1 |
+| EWC | 50.96% ± 8.30% | 46.52% ± 5.30% | 88.39% ± 1.34% | 61.95% | −32.15% | 7.2 |
+| **SGFR v2** *(наш метод)* | 97.32% ± 1.07% | 47.12% ± 1.95% | 67.07% ± 0.63% | **70.50%** | −6.23% | **7.5** |
+| InfLoRA | 99.78% ± 0.02% | 53.64% ± 1.06% | 55.74% ± 1.02% | 69.72% | −0.04% | 39.3 |
+| EASE | 99.17% ± 0.10% | 63.33% ± 2.12% | 62.61% ± 0.95% | 75.04% | −0.98% | 40.4 |
+
+> PV = PlantVillage (тест), PD = PlantDoc (тест), TV = TomatoVillage (тест).  
+> SGFR: O(1) инференс (единый backbone forward pass), размер модели фиксирован.  
+> Полная таблица: `reports/paper_table.txt`
 
 ---
 
 ## Аппаратное обеспечение
 
-| Компонент | Характеристика |
-|-----------|----------------|
-| GPU | Intel Arc B580 12 GB |
-| Device | `torch.xpu` (Intel Extension for PyTorch) |
+| Компонент | Значение |
+|-----------|---------|
+| GPU | Intel Arc B580 12 GB (`torch.xpu`) |
 | CPU | Intel Core i5-12400F |
 | RAM | 32 GB DDR4 |
-
----
-
-## Технологический стек
-
-- **Framework**: PyTorch 2.x + Intel Extension for PyTorch (IPEX)
-- **Model**: ConvNeXt Tiny (ImageNet pretrained, веса заморожены до финального слоя)
-- **Loss**: MaskedFocalLoss (маскирует классы вне текущего датасета)
-- **Config**: YAML
-- **Logging**: TensorBoard + CSV
-- **Visualization**: Matplotlib, GradCAM
-
----
-
-## Датасеты
-
-| Датасет | Классов томата | Изображений | Разбиение |
-|---------|---------------|-------------|-----------|
-| PlantVillage (PV) | 10 | ~15 000 | 70 / 15 / 15 (seed=42) |
-| PlantDoc (PD) | 9 | ~677 | официальный train/test |
-| Tomato-Village (TV) | 8 | ~4 526 | официальный train/val/test |
-| **Итого** | **15 уникальных** | **~20 000** | |
-
-`UnifiedLabelEncoder` объединяет все 15 классов до начала обучения — размер выходного слоя фиксирован на протяжении всех этапов.
-
----
-
-## Структура этапов
-
-```mermaid
-flowchart LR
-    subgraph SEQ["Sequential Fine-tuning (нижняя граница)"]
-        direction TB
-        S1["Stage 1\nPlantVillage\n10 классов"]
-        S2["Stage 2\nPlantDoc\n9 классов"]
-        S3["Stage 3\nTomato-Village\n8 классов"]
-        S1 -->|"только PD"| S2 -->|"только TV"| S3
-    end
-
-    subgraph CMB["Joint Training (верхняя граница)"]
-        direction TB
-        C1["Stage 1\nPlantVillage\n10 классов"]
-        C2["Stage 2c\nPV + PD"]
-        C3["Stage 3c\nPV + PD + TV"]
-        C1 -->|"PV + PD"| C2 -->|"PV + PD + TV"| C3
-    end
-
-    SEQ -. "сравнение" .- CMB
-```
-
----
-
-## Результаты (10 прогонов, mean ± std)
-
-### Accuracy
-
-| Этап / Датасет | Sequential | Combined |
-|----------------|-----------|---------|
-| Stage 1 → PV | 99.56% ± 0.17% | — |
-| Stage 2 → PV | 95.62% ± 1.46% | 99.66% ± 0.16% |
-| Stage 2 → PD | 55.91% ± 2.42% | 80.15% ± 8.49% |
-| Stage 3 → PV | 93.07% ± 3.51% | 99.65% ± 0.21% |
-| Stage 3 → PD | 36.52% ± 8.19% | 84.09% ± 3.52% |
-| Stage 3 → TV | 60.46% ± 7.74% | 94.19% ± 0.96% |
-
-### Метрики забывания
-
-| Метрика | Sequential | Combined |
-|---------|-----------|---------|
-| BWT | -12.94% ± 5.94% | +14.13% ± 2.25% |
-| Avg Forgetting Measure | +12.94% ± 5.94% | -14.13% ± 2.25% |
-
-Все сравнения: **p < 0.001** (парный t-тест Стьюдента, n=10).
-
-Подробная агрегированная таблица: `reports/aggregate_metrics.txt`
-Полная таблица по каждому прогону: `reports/full_table.csv`
+| Framework | PyTorch 2.x + Intel Extension for PyTorch (IPEX) |
+| Precision | BF16 без GradScaler (Arc A/B series не поддерживает FP64) |
 
 ---
 
@@ -99,183 +38,255 @@ flowchart LR
 
 ```
 tomato-ml-v2/
-├── src/                        # Библиотека проекта
-│   ├── data/                   # Датасеты, LabelEncoder, сплиты
-│   ├── models/                 # ConvNeXt Tiny
-│   ├── trainers/               # Trainer (BF16 AMP, MaskedFocalLoss)
-│   ├── evaluators/             # Evaluator, GradCAM visualizer
-│   └── utils/                  # GradCAM, MaskedLoss, scheduler, config
 │
-├── configs/                    # YAML конфиги для 5 этапов
-│   ├── stage1_plantvillage.yaml
-│   ├── stage2_plantdoc.yaml
-│   ├── stage2_combined.yaml
-│   ├── stage3_tomatovillage.yaml
-│   └── stage3_combined.yaml
+├── src/                              # Основная библиотека
+│   ├── data/
+│   │   ├── tomato_dataset.py         # Dataset для PV/PD/TV (Stage 1–3)
+│   │   ├── label_encoder.py          # Статический энкодер (Stage 1–3)
+│   │   └── incremental_label_encoder.py  # Инкрементальный энкодер (CIL)
+│   ├── models/
+│   │   ├── convnext_model.py         # TomatoConvNeXt, CosineClassifier
+│   │   └── sgfr_buffer.py            # SGFRBuffer + алгоритмы отбора (SVD, k-center, random)
+│   ├── trainers/
+│   │   ├── sgfr_leafnet_trainer.py   # SGFR: SVD-geometric feature replay
+│   │   ├── gacl_leafnet_trainer.py   # GACL: analytic ridge regression head
+│   │   ├── ease_leafnet_trainer.py   # EASE: per-task adapters + NCM
+│   │   ├── naiveft_leafnet_trainer.py# Naive FT: нижняя граница
+│   │   ├── joint_leafnet_trainer.py  # Joint Training: верхняя граница
+│   │   └── trainer.py                # Базовый тренер (Stage 1, supervised)
+│   ├── evaluators/
+│   │   ├── evaluator.py              # Метрики (acc, precision, recall, F1)
+│   │   ├── buffer_coverage.py        # Анализ покрытия буфера SGFR
+│   │   └── gradcam_visualizer.py     # GradCAM визуализации
+│   └── utils/
+│       ├── masked_loss.py            # MaskedCrossEntropyLoss
+│       ├── config.py                 # Загрузка YAML конфигов
+│       ├── energy_meter.py           # Замер энергопотребления
+│       └── scheduler.py              # LR scheduler
 │
 ├── scripts/
-│   ├── train/                  # 5 скриптов обучения
-│   │   ├── train_stage1.py
-│   │   ├── train_stage2.py
-│   │   ├── train_stage2_combined.py
-│   │   ├── train_stage3.py
-│   │   └── train_stage3_combined.py
-│   ├── evaluate/               # Оценка по этапам и датасетам (9 скриптов)
-│   ├── gradcam/                # GradCAM визуализации (12 скриптов)
-│   ├── metrics/                # Forgetting, BWT, агрегация, графики (5 скриптов)
-│   └── experiment/             # Оркестраторы многократных прогонов
-│       ├── run_all_experiments.py   # Точка входа: запуск N прогонов
-│       ├── run_experiment.py        # Один полный прогон
-│       └── evaluate_all.py          # Все 11 оценок для одного прогона
+│   ├── train/                        # Запуск экспериментов
+│   │   ├── train_sgfr_leafnet.py     # SGFR CIL (14 задач)
+│   │   ├── train_gacl_leafnet.py     # GACL CIL
+│   │   ├── train_ease_leafnet.py     # EASE CIL
+│   │   ├── train_naiveft_leafnet.py  # Naive FT
+│   │   ├── train_joint_leafnet.py    # Joint Training
+│   │   └── train_stage1.py           # Stage-1 pretraining (Tomato, LeafNet)
+│   ├── analysis/                     # Графики и таблицы для статьи
+│   ├── evaluate/                     # Оценка чекпоинтов
+│   └── metrics/                      # Агрегация результатов
 │
-├── tools/                      # Разовые утилиты (дедупликация, визуализация)
+├── mammoth_integration/              # Интеграция с Mammoth CL Framework
+│   ├── run_mammoth.py                # EWC, LwF, iCaRL через Mammoth
+│   ├── run_cil.py                    # Class-IL пайплайн
+│   ├── ease_convnext.py              # TaskAdapterSet для ConvNeXt
+│   ├── inflora_convnext.py           # InfLoRA адаптер для ConvNeXt
+│   ├── compare_sota.py               # Сравнение методов
+│   └── xpu_patch.py                  # Патч совместимости Intel XPU
 │
-├── reports/                    # Все артефакты выходных данных
-│   ├── runs/run_XX/            # Метрики и матрицы по каждому прогону
-│   ├── plots/                  # Графики (5 PNG)
-│   ├── aggregate_metrics.txt   # Сводная таблица mean ± std + t-тест
-│   └── full_table.csv          # Все 10 прогонов × все метрики
-│
-├── checkpoints/                # Веса моделей
-├── logs/                       # TensorBoard / CSV логи
-├── docs/                       # Дополнительная документация
+├── configs/                          # YAML конфиги (Stage 1–3)
+├── reports/                          # Артефакты результатов
+│   ├── paper_table.txt               # Финальная таблица для статьи
+│   ├── mammoth/                      # JSON результатов Mammoth-методов
+│   ├── plots/                        # PNG графики
+│   └── runs/                         # Подетальные результаты по прогонам (в .gitignore)
+├── checkpoints/                      # Веса моделей (в .gitignore)
+├── docs/                             # Дополнительная документация
+│   └── PROJECT_STRUCTURE_AND_SGFR.md # Детальное описание архитектуры SGFR
 ├── requirements.txt
-└── setup_env.bat
+└── setup_env.bat                     # Настройка среды (Windows)
 ```
+
+---
+
+## Датасеты
+
+### LeafNet (основной)
+88 классов болезней растений, ~121 000 изображений.  
+Разбиение: `src/data/raw/leafnet/` (в `.gitignore`, скачать отдельно).
+
+```
+leafnet/
+├── Tomato__Bacterial_Spot/   (Stage 1 — pretraining)
+├── Tomato__Early_Blight/
+├── ...  (11 Tomato__ классов)
+├── Potato__Healthy/          (Task 1 — Potato)
+├── Potato__Early_Blight/
+├── ...  (13 CIL задач)
+```
+
+### Stage 1–3 (дополнительно)
+| Датасет | Классов | Изображений | Путь |
+|---------|---------|-------------|------|
+| PlantVillage (PV) | 10 | ~16 000 | `src/data/raw/plantvillage/` |
+| PlantDoc (PD) | 9 | ~746 | `src/data/raw/plantdoc/` |
+| TomatoVillage (TV) | 8 | ~4 525 | `src/data/raw/tomatovillage/` |
 
 ---
 
 ## Установка
 
 ```bash
+# 1. Создать виртуальное окружение
 python -m venv venv
-venv\Scripts\activate          # Windows
+venv\Scripts\activate         # Windows
+# source venv/bin/activate    # Linux/macOS
+
+# 2. Установить зависимости
 pip install -r requirements.txt
+
+# 3. Для Intel Arc GPU (опционально, но рекомендуется)
+pip install torch torchvision intel-extension-for-pytorch --index-url https://pytorch-extension.intel.com/release-whl/stable/xpu/us/
 ```
 
-Для Intel Arc GPU:
+### Mammoth (для EWC, LwF, iCaRL, InfLoRA)
 ```bash
-pip install torch torchvision intel-extension-for-pytorch
+# Клонировать в корень проекта
+git clone https://github.com/aimagelab/mammoth.git mammoth
+```
+Папка `mammoth/` исключена из `.gitignore` — клонируется локально.
+
+---
+
+## Запуск экспериментов
+
+### Stage-1 Pretraining (Tomato, LeafNet)
+```bash
+python scripts/train/train_stage1.py --config configs/stage1_tomato_leafnet.yaml
+```
+
+### Class-Incremental Learning (14 задач, LeafNet)
+
+```bash
+# SGFR — SVD-geometric feature replay (наш метод)
+python scripts/train/train_sgfr_leafnet.py --runs 10 --budget 50 --device xpu
+
+# GACL — analytic ridge regression
+python scripts/train/train_gacl_leafnet.py --runs 10 --device xpu
+
+# EASE — per-task adapters + NCM
+python scripts/train/train_ease_leafnet.py --runs 10 --device xpu
+
+# Naive FT — нижняя граница
+python scripts/train/train_naiveft_leafnet.py --runs 10 --device xpu
+
+# Joint Training — верхняя граница
+python scripts/train/train_joint_leafnet.py --runs 10 --freeze-backbone --device xpu
+```
+
+Флаги общие для всех CIL скриптов:
+```
+--runs N        Число независимых прогонов (default: 5)
+--device xpu    Устройство: xpu | cuda | cpu
+--resume        Возобновить с последнего чекпоинта
+--save-dir DIR  Директория для сохранения результатов
+```
+
+### SGFR — дополнительные опции
+```bash
+# С адаптивным k* и взвешенным replay
+python scripts/train/train_sgfr_leafnet.py --runs 5 --adaptive-kstar --weighted-replay
+
+# Спектральная проекция весов (SGFR-SP, в разработке)
+python scripts/train/train_sgfr_leafnet.py --runs 1 --spectral-proj
+
+# Косинусный классификатор
+python scripts/train/train_sgfr_leafnet.py --runs 5 --cosine
+```
+
+### Mammoth-методы (EWC, LwF, iCaRL)
+```bash
+python mammoth_integration/run_mammoth.py --model ewc --n_runs 5
+python mammoth_integration/run_mammoth.py --model lwf --n_runs 5
+python mammoth_integration/run_mammoth.py --model icarl --n_runs 5
+```
+
+### Анализ и визуализация
+```bash
+# Финальная таблица для статьи
+python scripts/analysis/build_paper_table.py
+
+# Графики сравнения методов
+python scripts/analysis/plot_paper_figures.py
+
+# Сравнение SGFR vs baselines
+python mammoth_integration/compare_sota.py
 ```
 
 ---
 
-## Запуск
+## Архитектура SGFR
 
-> Все команды выполняются из корня проекта.
-
-### Полный эксперимент (10 прогонов)
-
-```bash
-python scripts/experiment/run_all_experiments.py
+```
+Stage-1 Pretraining              CIL Tasks 1–13
+────────────────         ──────────────────────────────────
+LeafNet Tomato           Each new crop (Potato, Pepper, ...)
+11 classes               adds N new classes
+    ↓
+ConvNeXt-Tiny            Frozen backbone throughout CIL
+(ImageNet init)               ↓
+    ↓              ┌─────────────────────────┐
+ Stage-1 ckpt ────▶│  Expandable Linear Head │
+                   │  [C × 768], grows each  │
+                   │  task (masked CE loss)   │
+                   └─────────────────────────┘
+                              ↑
+                   ┌──────────────────┐
+                   │   SGFR Buffer    │
+                   │ Per-class SVD    │
+                   │ feature replay   │
+                   │ O(B·D) storage   │
+                   └──────────────────┘
 ```
 
-Флаги:
-```bash
---num-runs 3        # только 3 прогона (для проверки)
---start-from 4      # продолжить с прогона 04 после сбоя
---with-gradcam      # включить GradCAM (значительно дольше)
---skip-training     # только оценка (чекпоинты уже есть)
-```
-
-### Один прогон вручную
-
-```bash
-python scripts/experiment/run_experiment.py --run-id 01 --seed 42
-```
-
-### Только метрики и графики
-
-```bash
-# Агрегировать все прогоны
-PYTHONUTF8=1 python scripts/metrics/aggregate_metrics.py
-
-# Построить графики + полную таблицу CSV
-PYTHONUTF8=1 python scripts/metrics/plot_metrics.py
-```
-
-### Обучение отдельного этапа
-
-```bash
-python scripts/train/train_stage1.py --config configs/stage1_plantvillage.yaml
-python scripts/train/train_stage3_combined.py --config configs/stage3_combined.yaml
-```
-
-### GradCAM
-
-```bash
-python scripts/gradcam/generate_gradcam_stage3c_on_all.py   # все 3 датасета
-python scripts/gradcam/generate_gradcam_stage3c_on_tv.py    # только TV
-```
+Полное описание архитектуры: [`docs/PROJECT_STRUCTURE_AND_SGFR.md`](docs/PROJECT_STRUCTURE_AND_SGFR.md)
 
 ---
 
-## Архитектура модели
+## Метод SGFR
 
-```mermaid
-flowchart TD
-    IMG["Изображение\n224 × 224 × 3"]
-    BB["ConvNeXt Tiny\nImageNet pretrained\nBackbone"]
-    FEAT["Feature vector\n768-dim"]
-    HEAD["Classification Head\nLinear(768 → 15)"]
-    OUT["15 logits\n(все классы всех датасетов)"]
-    MASK["MaskedFocalLoss\nнулевой вес для классов\nвне текущего датасета"]
-    ULE["UnifiedLabelEncoder\n15 классов = PV(10) + PD(9) + TV(8) − пересечения"]
+**SVD-Geometric Feature Replay** — метод Class-IL с заморо­женным backbone:
 
-    IMG --> BB --> FEAT --> HEAD --> OUT --> MASK
-    ULE --> MASK
-```
+1. **Буфер признаков** — вместо изображений хранит 768-мерные feature vectors (backbone заморожен → признаки стабильны).
+2. **SVD-отбор** — жадный алгоритм отбирает примеры, максимально покрывающие SVD-подпространство класса.
+3. **Masked CE loss** — при обучении новой задачи маскирует логиты старых классов (нет конкуренции).
+4. **Expandable head** — голова расширяется на N новых классов после каждой задачи.
+5. **O(1) инференс** — один проход backbone + одно матричное умножение, размер модели фиксирован.
+
+Вариант **SGFR-SP** (в разработке): после gradient training проецирует `w_c` на SVD-подпространство класса `c`.
 
 ---
 
-## GradCAM — принцип работы
+## Ключевые технические детали
 
-```mermaid
-flowchart LR
-    FWD["Forward pass\nregister_forward_hook\n→ сохраняет активации A"]
-    BWD["Backward pass\nregister_full_backward_hook\n→ сохраняет градиенты G"]
-    GAP["Global Avg Pool\nградиентов G по H×W\n→ веса α"]
-    WS["Взвешенная сумма\nΣ αk · Ak по каналам k"]
-    RELU["ReLU + нормализация"]
-    OVL["Overlay тепловой карты\nна исходное изображение"]
+**Intel Arc B580 (XPU):**
+- BF16 без GradScaler (FP64 не поддерживается Arc A/B series)
+- `torch.xpu.amp.autocast(dtype=torch.bfloat16)`
+- IPEX: `model, opt = ipex.optimize(model, optimizer=opt, dtype=torch.bfloat16)`
 
-    FWD --> BWD --> GAP --> WS --> RELU --> OVL
-```
-
-Целевой слой: `model.convnext.encoder.stages[-1]` (последний блок ConvNeXt).
+**Shared utilities (все CIL тренеры импортируют из `sgfr_leafnet_trainer`):**
+- `LEAFNET_TASKS` — порядок задач по ботанической близости к томату
+- `TRAIN_TF`, `TEST_TF`, `IMG_SIZE`, `_SPLIT` — общие трансформы и константы
+- `_FlatDataset`, `_scan_leafnet_prefix`, `_stratified_split` — утилиты датасета
 
 ---
 
-## Статистический анализ
+## Структура результатов
 
-```mermaid
-flowchart TD
-    R1["run_01\nmetrics.json"]
-    R2["run_02\nmetrics.json"]
-    RN["...\nrun_10\nmetrics.json"]
-
-    AGG["aggregate_metrics.py\nmean ± std по 10 прогонам"]
-    TTEST["Paired t-test\nscipy.stats.ttest_rel\nSequential vs Combined"]
-    OUT2["aggregate_metrics.txt\np-value, significance ***"]
-
-    R1 & R2 & RN --> AGG --> TTEST --> OUT2
 ```
-
-Парный критерий используется потому, что каждый прогон даёт **пару** (sequential, combined) с одним seed — межпрогонная вариация исключается.
-
----
-
-## Ключевые технические решения
-
-**MaskedFocalLoss** — на каждом этапе обучения лосс считается только по классам текущего датасета; остальные 15 − k выходов маскируются нулями.
-
-**BF16 AMP без GradScaler** — требование Intel Arc B580 XPU; GradCAM генерируется в FP32 (без `ipex.optimize()`), т.к. IPEX ломает gradient hooks через layer fusion.
-
-**GradCAM hooks**:
-```python
-target_layer.register_forward_hook(...)       # сохраняет активации
-target_layer.register_full_backward_hook(...) # сохраняет градиенты
-# target_layer = model.convnext.encoder.stages[-1]
+reports/
+├── paper_table.txt           # Финальная таблица: accuracy + inference (mean ± std)
+├── mammoth/
+│   ├── ewc_results.json      # EWC (5 runs)
+│   ├── lwf_results.json      # LwF (5 runs)
+│   └── ease_results.json     # EASE via Mammoth (5 runs)
+├── plots/
+│   ├── comparison_sota.png
+│   ├── radar_comparison.png
+│   └── r_matrix_heatmaps.png
+└── runs/                     # Подетальные JSON по каждому прогону (в .gitignore)
+    ├── sgfr_leafnet_psize/
+    ├── gacl_leafnet_r1.0/
+    ├── ease_leafnet/
+    └── ...
 ```
-
-**Paired t-test** — каждый прогон производит пару (sequential, combined) с одним seed, поэтому используется парный критерий (`scipy.stats.ttest_rel`), исключающий межпрогонную вариацию.
