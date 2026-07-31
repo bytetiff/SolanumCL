@@ -1,14 +1,3 @@
-"""
-Confusion matrix + classification report:
-  Stage 2 Combined (PV+PD) модель  ×  PlantVillage test  и  PlantDoc test раздельно.
-
-Результаты:
-  reports/confusion_matrices/stage2_combined_on_pv/
-  reports/confusion_matrices/stage2_combined_on_pd/
-
-Запуск:
-    python evaluate_stage2c_separate.py
-"""
 
 import sys
 from pathlib import Path
@@ -49,7 +38,6 @@ def main():
 
     val_tf = create_transforms(image_size=224, is_training=False)
 
-    # ── 1. PlantVillage test (seed=42, 70/15/15 — идентично Stage 1) ──────────
     print('=' * 60)
     print('PlantVillage test  ×  Stage 2 Combined')
     print('=' * 60)
@@ -75,7 +63,6 @@ def main():
         amp_dtype=torch.bfloat16,
     )
 
-    # ── 2. PlantDoc test (официальный сплит авторов) ───────────────────────────
     print('\n' + '=' * 60)
     print('PlantDoc test  ×  Stage 2 Combined')
     print('=' * 60)

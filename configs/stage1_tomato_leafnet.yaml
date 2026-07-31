@@ -1,0 +1,101 @@
+
+experiment_name: "stage1_tomato_leafnet"
+seed: 42
+device: "xpu"
+
+data:
+  root_dir: "src/data/raw"
+  plantvillage_dir: "src/data/raw/leafnet"
+  plantdoc_dir: "src/data/raw/plantdoc"
+  tomatovillage_dir: "src/data/raw/Tomato-Village"
+
+  class_filter: "Tomato__"
+
+  train_ratio: 0.80
+  val_ratio: 0.15
+  test_ratio: 0.05
+
+  image_size: 224
+  use_augmentation: true
+
+model:
+  name: "convnext_tiny"
+  pretrained: true
+  num_classes: null
+  drop_path_rate: 0.1
+
+training:
+  stage: 1
+  dataset: "LeafNet-Tomato"
+
+  num_epochs: 50
+  batch_size: 64
+
+  optimizer:
+    name: "AdamW"
+    lr: 3e-4
+    weight_decay: 0.01
+    betas: [0.9, 0.999]
+
+  scheduler:
+    name: "CosineAnnealingLR"
+    warmup_epochs: 5
+    min_lr: 1e-6
+
+  use_amp: true
+  amp_dtype: "bfloat16"
+  use_grad_scaler: false
+
+  criterion:
+    name: "CrossEntropyLoss"
+    label_smoothing: 0.1
+    use_class_weights: true
+    weight_method: "effective_num"
+
+  grad_clip_norm: 1.0
+
+dataloader:
+  num_workers: 4
+  pin_memory: true
+  persistent_workers: true
+  prefetch_factor: 4
+
+ipex:
+  enabled: true
+  optimize_model: true
+  optimize_dataloader: false
+
+validation:
+  val_every_n_epochs: 1
+  save_best_only: true
+  monitor_metric: "val_accuracy"
+  mode: "max"
+
+checkpoints:
+  save_dir: "checkpoints/stage1_tomato_leafnet"
+  save_last: true
+  save_top_k: 3
+
+logging:
+  tensorboard: true
+  tensorboard_dir: "logs/tensorboard/stage1_tomato_leafnet"
+  csv_log: true
+  csv_log_path: "logs/csv/stage1_tomato_leafnet_training.csv"
+  log_every_n_steps: 10
+
+metrics:
+  compute_on_train: false
+  compute_on_val: true
+  metrics_list:
+    - "accuracy"
+    - "precision_macro"
+    - "recall_macro"
+    - "f1_macro"
+    - "f1_weighted"
+  save_confusion_matrix: true
+  confusion_matrix_dir: "reports/confusion_matrices/stage1_tomato_leafnet"
+
+early_stopping:
+  enabled: true
+  patience: 10
+  min_delta: 0.001

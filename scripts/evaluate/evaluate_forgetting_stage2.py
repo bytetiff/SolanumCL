@@ -1,16 +1,3 @@
-"""
-Оценка catastrophic forgetting после Stage 2.
-
-Запускает каждый Stage 2 чекпоинт на:
-  - PlantVillage test (измеряет забывание)
-  - PlantDoc test    (измеряет адаптацию к новому домену)
-
-Итоговая таблица сравнения выводится в консоль и сохраняется в
-  reports/forgetting/stage2_forgetting_report.txt
-
-Запуск:
-    python evaluate_forgetting_stage2.py
-"""
 
 import sys
 from pathlib import Path
@@ -33,11 +20,8 @@ from src.data import (
 from src.models import create_model
 
 
-# ─── Inference ────────────────────────────────────────────────────────────────
-
 @torch.no_grad()
 def run_inference(model, loader, device):
-    """Возвращает (all_labels, all_preds, all_probs)."""
     model.eval()
     all_labels, all_preds, all_probs = [], [], []
 
@@ -66,8 +50,6 @@ def compute_metrics(labels, preds):
     }
 
 
-# ─── Load model ───────────────────────────────────────────────────────────────
-
 def load_model(checkpoint_path, num_classes, device):
     model = create_model(num_classes=num_classes, pretrained=False, device=device)
     ckpt  = torch.load(checkpoint_path, map_location=device)
@@ -77,8 +59,6 @@ def load_model(checkpoint_path, num_classes, device):
     print(f'  Loaded: {checkpoint_path}  (epoch {epoch})')
     return model
 
-
-# ─── Report helpers ───────────────────────────────────────────────────────────
 
 def fmt(metrics):
     return (f"Acc {metrics['accuracy']*100:5.2f}%  "
@@ -97,8 +77,6 @@ def build_report(labels, preds, class_names):
     )
 
 
-# ─── Main ─────────────────────────────────────────────────────────────────────
-
 def main():
     device = (torch.device('xpu') if torch.xpu.is_available()
               else torch.device('cpu'))
@@ -112,7 +90,6 @@ def main():
 
     val_transform = create_transforms(image_size=224, is_training=False)
 
-    # ── Dataset 1: PlantVillage test split (seed=42, 70/15/15) ────────────────
     print('Загрузка PlantVillage test split...')
     pv_full = TomatoDataset(
         root_dir=Path('src/data/raw/plantvillage'),
@@ -125,7 +102,6 @@ def main():
     pv_loader = DataLoader(pv_test, batch_size=32, shuffle=False, num_workers=0)
     print(f'  PlantVillage test: {len(pv_test)} изображений\n')
 
-    # ── Dataset 2: PlantDoc test (официальный сплит авторов) ──────────────────
     print('Загрузка PlantDoc test...')
     pd_test = TomatoDataset(
         root_dir=Path('src/data/raw/plantdoc/test'),
@@ -135,7 +111,6 @@ def main():
     pd_loader = DataLoader(pd_test, batch_size=32, shuffle=False, num_workers=0)
     print(f'  PlantDoc test: {len(pd_test)} изображений\n')
 
-    # ── Чекпоинты для сравнения ────────────────────────────────────────────────
     checkpoints = {
         'Stage 1  (PV only)':       'checkpoints/stage1/stage1_plantvillage_best.pth',
         'Stage 2  (PD only)':       'checkpoints/stage2/stage2_plantdoc_best.pth',
@@ -177,7 +152,6 @@ def main():
 
         del model
 
-    # ── Сводная таблица ────────────────────────────────────────────────────────
     sep = '─' * 80
     lines = [
         '',
@@ -202,7 +176,6 @@ def main():
             )
         lines.append('')
 
-    # Расчёт forgetting
     if ('Stage 1  (PV only)' in results and
             'Stage 2  (PD only)' in results):
         s1_pv  = results['Stage 1  (PV only)']['pv']['accuracy']
@@ -228,7 +201,6 @@ def main():
     summary = '\n'.join(lines)
     print(summary)
 
-    # ── Сохранение отчёта ──────────────────────────────────────────────────────
     out_dir = Path('reports/forgetting')
     out_dir.mkdir(parents=True, exist_ok=True)
 

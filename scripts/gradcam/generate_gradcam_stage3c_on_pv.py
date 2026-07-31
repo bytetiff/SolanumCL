@@ -1,16 +1,3 @@
-"""
-Grad-CAM: Stage 3 Combined (PV→PD→PV+PD+TV) модель — PlantVillage test set.
-
-Показывает, сохранила ли модель знания о PlantVillage после совместного
-дообучения на PV+PD+TV (knowledge retention через replay).
-
-Генерирует:
-  1. gradcam_grid.pdf     — сводная сетка
-  2. gradcam_detailed.pdf — детальный PDF
-
-Запуск:
-    python generate_gradcam_stage3c_on_pv.py
-"""
 
 import argparse
 import random

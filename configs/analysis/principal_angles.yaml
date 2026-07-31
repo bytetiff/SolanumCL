@@ -1,0 +1,61 @@
+# Principal Angles Between Task Feature Spaces
+# Measures the geometric distance between the frozen-backbone feature
+# subspaces of PlantVillage, PlantDoc, and Tomato-Village.
+#
+# Method:
+#   1. Extract pooler_output (768-dim) from frozen ConvNeXt-Tiny for each dataset
+#
+# Usage:
+#   python scripts/analysis/principal_angles.py \
+#       --config configs/analysis/principal_angles.yaml
+
+experiment_name: "principal_angles"
+
+# Device
+device: "xpu"           # xpu | cuda | cpu  (auto-fallback to cpu if unavailable)
+
+checkpoint: "checkpoints/stage1/stage1_plantvillage_best.pth"
+
+# Data paths (relative to project root)
+data:
+  plantvillage_dir:  "src/data/raw/plantvillage"
+  plantdoc_dir:      "src/data/raw/plantdoc"
+  tomatovillage_dir: "src/data/raw/Tomato-Village"
+  image_size: 224
+  batch_size: 64
+  num_workers: 0       # 0 on Windows
+  pv_train_ratio: 0.70
+  pv_val_ratio:   0.15
+  pv_test_ratio:  0.15
+  pv_split_seed:  42
+
+# Subspace dimensionality
+# K = number of top singular vectors kept per dataset as subspace basis
+subspace_dim: 100
+
+# Center features before SVD?
+center_features: true
+
+# Mixed precision for feature extraction
+amp:
+  enabled: true
+  dtype: "bfloat16"
+
+# Correlation analysis
+# Compute Spearman correlation between per-pair mean principal angle
+# and observed forgetting from CL experiments
+forgetting_ref:
+  # Observed forgetting (%) from CL experiments (EWC baseline)
+  ewc:  [16.61, 11.84, null]
+  lwf:  [ 0.59,  0.83, null]
+  icarl: [  0.0,  0.97, null]
+
+# Output
+output:
+  dir: "reports/principal_angles"
+  save_npy: true          # save feature matrices Q and angle arrays
+  plot_angle_curves: true
+  plot_angle_bars: true   # summary bar chart: mean/first/last angle per pair
+  plot_heatmap: true
+  plot_correlation: true  # scatter: mean angle vs forgetting
+  dpi: 150

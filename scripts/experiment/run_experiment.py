@@ -1,20 +1,3 @@
-"""
-Оркестратор одного полного прогона эксперимента.
-
-Запускает все 5 этапов обучения + оценку + forgetting metrics для одного run_id/seed.
-
-Структура артефактов:
-  checkpoints/runs/run_<id>/stage1/
-  checkpoints/runs/run_<id>/stage2/
-  checkpoints/runs/run_<id>/stage2_combined/
-  checkpoints/runs/run_<id>/stage3/
-  checkpoints/runs/run_<id>/stage3_combined/
-  reports/runs/run_<id>/...
-
-Запуск (из корня проекта):
-    python scripts/experiment/run_experiment.py --run-id 01 --seed 42
-    python scripts/experiment/run_experiment.py --run-id 02 --seed 123 --skip-gradcam
-"""
 
 import argparse
 import copy
@@ -24,8 +7,6 @@ from pathlib import Path
 
 import yaml
 
-
-# ─── Загрузка базовых конфигов ────────────────────────────────────────────────
 
 BASE_CONFIGS = {
     'stage1':    'configs/stage1_plantvillage.yaml',
@@ -47,18 +28,11 @@ def save_yaml(cfg: dict, path: Path) -> None:
         yaml.dump(cfg, f, allow_unicode=True, default_flow_style=False)
 
 
-# ─── Генерация per-run конфигов ───────────────────────────────────────────────
-
 def make_run_configs(run_id: str, seed: int) -> dict[str, Path]:
-    """
-    Генерирует YAML-конфиги для каждого этапа с run-специфичными путями.
-    Возвращает dict {stage_key: path_to_temp_config}.
-    """
     ckpt_base   = f'checkpoints/runs/run_{run_id}'
     report_base = f'reports/runs/run_{run_id}'
     log_base    = f'logs/runs/run_{run_id}'
 
-    # Пути к лучшим чекпоинтам каждого этапа
     stage1_ckpt = f'{ckpt_base}/stage1/stage1_plantvillage_best.pth'
     stage2_ckpt = f'{ckpt_base}/stage2/stage2_plantdoc_best.pth'
 
@@ -120,7 +94,6 @@ def make_run_configs(run_id: str, seed: int) -> dict[str, Path]:
 
 
 def apply_overrides(cfg: dict, overrides: dict) -> dict:
-    """Применяет dot-notation переопределения к конфигу."""
     cfg = copy.deepcopy(cfg)
     for key, value in overrides.items():
         parts = key.split('.')
@@ -130,8 +103,6 @@ def apply_overrides(cfg: dict, overrides: dict) -> dict:
         node[parts[-1]] = value
     return cfg
 
-
-# ─── Запуск подпроцесса ───────────────────────────────────────────────────────
 
 def run(cmd: list[str], step: str) -> None:
     print(f'\n{"="*60}')
@@ -143,8 +114,6 @@ def run(cmd: list[str], step: str) -> None:
         print(f'[ERROR] Step "{step}" завершился с кодом {result.returncode}')
         sys.exit(result.returncode)
 
-
-# ─── Entry point ──────────────────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(description='Оркестратор одного прогона эксперимента')
@@ -163,12 +132,10 @@ def main():
     print(f'  Прогон run_id={run_id}  seed={seed}')
     print(f'{"#"*60}')
 
-    # ── Генерация конфигов ────────────────────────────────────────────────────
     print('\n[1/7] Генерация конфигов...')
     configs = make_run_configs(run_id, seed)
 
     if not args.skip_training:
-        # ── Обучение ─────────────────────────────────────────────────────────
         run([py, 'scripts/train/train_stage1.py',          '--config', str(configs['stage1'])],
             f'Stage 1: PlantVillage (run={run_id})')
 
@@ -184,15 +151,12 @@ def main():
         run([py, 'scripts/train/train_stage3_combined.py', '--config', str(configs['stage3c'])],
             f'Stage 3 Combined: PV+PD+TV (run={run_id})')
 
-    # ── Оценка ───────────────────────────────────────────────────────────────
     run([py, 'scripts/experiment/evaluate_all.py', '--run-id', run_id],
         f'Все оценки (run={run_id})')
 
-    # ── Forgetting metrics ────────────────────────────────────────────────────
     run([py, 'scripts/metrics/compute_forgetting_metrics.py', '--run-id', run_id],
         f'Forgetting metrics (run={run_id})')
 
-    # ── GradCAM (опционально) ─────────────────────────────────────────────────
     if not args.skip_gradcam:
         run([py, 'scripts/gradcam/generate_all_gradcam.py', '--run-id', run_id],
             f'GradCAM (run={run_id})')

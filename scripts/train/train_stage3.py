@@ -1,14 +1,3 @@
-"""
-Stage 3: Fine-tuning на TomatoVillage датасете.
-
-Загружает модель из Stage 2 PD-only (цепочка: PV → PD → TV) и fine-tune на TomatoVillage
-для изучения новых классов (дефициты питательных веществ, Leaf Miner, Spotted Wilt Virus).
-
-Usage:
-    python train_stage3.py
-    python train_stage3.py --config configs/stage3_tomatovillage.yaml
-    python train_stage3.py --eval-only  # Только evaluation
-"""
 
 import argparse
 import random
@@ -35,7 +24,6 @@ from src.utils.masked_loss import MaskedCrossEntropyLoss, MaskedFocalLoss
 
 
 def set_seed(seed: int):
-    """Устанавливает random seed для воспроизводимости"""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -46,13 +34,6 @@ def set_seed(seed: int):
 
 
 def main(config_path: str, eval_only: bool = False):
-    """
-    Главная функция обучения Stage 3.
-
-    Args:
-        config_path: Путь к конфигурационному файлу
-        eval_only: Если True, пропустить обучение и только оценить модель
-    """
     print("="*60)
     print("STAGE 3: FINE-TUNING НА TOMATOVILLAGE")
     print("="*60)
@@ -69,7 +50,6 @@ def main(config_path: str, eval_only: bool = False):
             device = "cpu"
     print(f"[OK] Устройство: {device}")
 
-    # 1. ЗАГРУЗКА UNIFIED LABEL ENCODER
     print("\n" + "="*60)
     print("ШАГ 1: ЗАГРУЗКА UNIFIED LABEL ENCODER")
     print("="*60)
@@ -78,7 +58,6 @@ def main(config_path: str, eval_only: bool = False):
     encoder_path = Path("checkpoints/stage1/label_encoder.json")
     label_encoder.load(encoder_path)
 
-    # 2. СОЗДАНИЕ ДАТАСЕТОВ
     print("\n" + "="*60)
     print("ШАГ 2: ЗАГРУЗКА TOMATOVILLAGE ДАТАСЕТА")
     print("="*60)
@@ -94,7 +73,6 @@ def main(config_path: str, eval_only: bool = False):
         is_training=False
     )
 
-    # TomatoVillage уже разделен на train/val/test
     train_dataset = TomatoDataset(
         root_dir=Path(cfg['data']['tomatovillage_dir']) / "train",
         label_encoder=label_encoder,
@@ -141,19 +119,17 @@ def main(config_path: str, eval_only: bool = False):
         pin_memory=cfg['dataloader']['pin_memory']
     )
 
-    # 3. ЗАГРУЗКА МОДЕЛИ ИЗ STAGE 2 PD-ONLY (цепочка: PV → PD → TV)
     print("\n" + "="*60)
     print("ШАГ 3: ЗАГРУЗКА МОДЕЛИ ИЗ STAGE 2 PD-ONLY")
     print("="*60)
 
     model = create_model(
         num_classes=label_encoder.num_classes,
-        pretrained=False,  # Загружаем из checkpoint
+        pretrained=False,
         drop_path_rate=cfg['model']['drop_path_rate'],
         device=device
     )
 
-    # Загружаем веса из Stage 2 PD-only
     stage2_checkpoint = torch.load(
         cfg['model']['pretrained_checkpoint'],
         map_location=device
@@ -162,12 +138,10 @@ def main(config_path: str, eval_only: bool = False):
     print(f"[OK] Модель загружена из: {cfg['model']['pretrained_checkpoint']}")
     print(f"  - Epoch Stage 2 PD-only: {stage2_checkpoint['epoch']}")
 
-    # 4. СОЗДАНИЕ CRITERION С МАСКОЙ ДЛЯ TOMATOVILLAGE
     print("\n" + "="*60)
     print("ШАГ 4: НАСТРОЙКА ОБУЧЕНИЯ")
     print("="*60)
 
-    # Получаем маску классов для TomatoVillage
     tomatovillage_classes = train_dataset.classes
     class_mask = label_encoder.get_dataset_mask(tomatovillage_classes)
     class_mask = class_mask.to(device)
@@ -178,14 +152,13 @@ def main(config_path: str, eval_only: bool = False):
     print(f"  - Маскированных классов: {label_encoder.num_classes - class_mask.sum().item()}")
     print(f"  - Активные классы: {tomatovillage_classes}")
 
-    # Веса классов (из-за дисбаланса Potassium Deficiency)
     if cfg['training']['criterion']['use_class_weights']:
         class_counts = train_dataset.get_class_counts()
         class_weights = label_encoder.get_class_weights(
             class_counts,
             method=cfg['training']['criterion']['weight_method']
         )
-        class_weights = class_weights.to(device)  # Сначала на device
+        class_weights = class_weights.to(device)
         class_weights = class_weights * class_mask.float()
         print(f"[OK] Class weights вычислены (method: {cfg['training']['criterion']['weight_method']})")
     else:
@@ -206,7 +179,6 @@ def main(config_path: str, eval_only: bool = False):
             label_smoothing=_loss_cfg['label_smoothing']
         ).to(device)
 
-    # 5. ОПТИМИЗАТОР И SCHEDULER
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=cfg['training']['optimizer']['lr'],
@@ -227,7 +199,6 @@ def main(config_path: str, eval_only: bool = False):
 
     amp_dtype = torch.bfloat16 if cfg['training']['amp_dtype'] == 'bfloat16' else torch.float16
 
-    # 6. СОЗДАНИЕ TRAINER
     if not eval_only:
         print("\n" + "="*60)
         print("ШАГ 5: ИНИЦИАЛИЗАЦИЯ TRAINER")
@@ -250,7 +221,6 @@ def main(config_path: str, eval_only: bool = False):
             experiment_name=cfg['experiment_name']
         )
 
-    # 7. ОБУЧЕНИЕ
     if not eval_only:
         print("\n" + "="*60)
         print("ШАГ 6: ЗАПУСК FINE-TUNING")
@@ -265,12 +235,10 @@ def main(config_path: str, eval_only: bool = False):
         print("ШАГ 6: ОБУЧЕНИЕ ПРОПУЩЕНО (--eval-only)")
         print("="*60)
 
-    # 8. ОЦЕНКА НА TEST SET
     print("\n" + "="*60)
     print("ШАГ 7: ФИНАЛЬНАЯ ОЦЕНКА НА TEST SET")
     print("="*60)
 
-    # Загружаем лучшую модель
     best_checkpoint_path = Path(cfg['checkpoints']['save_dir']) / f"{cfg['experiment_name']}_best.pth"
     if best_checkpoint_path.exists():
         checkpoint = torch.load(best_checkpoint_path, map_location=device)
@@ -291,7 +259,6 @@ def main(config_path: str, eval_only: bool = False):
         amp_dtype=amp_dtype
     )
 
-    # Финальный вывод
     print("\n" + "="*60)
     print("STAGE 3 ЗАВЕРШЕН УСПЕШНО!")
     print("="*60)

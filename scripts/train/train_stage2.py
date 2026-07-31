@@ -1,14 +1,3 @@
-"""
-Stage 2: Fine-tuning на PlantDoc датасете.
-
-Загружает модель из Stage 1 и fine-tune на PlantDoc
-для изучения новых условий (реальные полевые фото).
-
-Usage:
-    python train_stage2.py
-    python train_stage2.py --config configs/stage2_plantdoc.yaml
-    python train_stage2.py --eval-only  # Только evaluation
-"""
 
 import argparse
 import random
@@ -35,7 +24,6 @@ from src.utils.masked_loss import MaskedCrossEntropyLoss, MaskedFocalLoss
 
 
 def set_seed(seed: int):
-    """Устанавливает random seed для воспроизводимости"""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -46,13 +34,6 @@ def set_seed(seed: int):
 
 
 def main(config_path: str, eval_only: bool = False):
-    """
-    Главная функция обучения Stage 2.
-
-    Args:
-        config_path: Путь к конфигурационному файлу
-        eval_only: Если True, пропустить обучение и только оценить модель
-    """
     print("="*60)
     print("STAGE 2: FINE-TUNING НА PLANTDOC")
     print("="*60)
@@ -69,7 +50,6 @@ def main(config_path: str, eval_only: bool = False):
             device = "cpu"
     print(f"✓ Устройство: {device}")
 
-    # 1. ЗАГРУЗКА UNIFIED LABEL ENCODER
     print("\n" + "="*60)
     print("ШАГ 1: ЗАГРУЗКА UNIFIED LABEL ENCODER")
     print("="*60)
@@ -78,7 +58,6 @@ def main(config_path: str, eval_only: bool = False):
     encoder_path = Path("checkpoints/stage1/label_encoder.json")
     label_encoder.load(encoder_path)
 
-    # 2. СОЗДАНИЕ ДАТАСЕТОВ
     print("\n" + "="*60)
     print("ШАГ 2: ЗАГРУЗКА PLANTDOC ДАТАСЕТА")
     print("="*60)
@@ -94,7 +73,6 @@ def main(config_path: str, eval_only: bool = False):
         is_training=False
     )
 
-    # PlantDoc уже разделен на train/test
     train_dataset = TomatoDataset(
         root_dir=Path(cfg['data']['plantdoc_dir']) / "train",
         label_encoder=label_encoder,
@@ -123,19 +101,17 @@ def main(config_path: str, eval_only: bool = False):
         pin_memory=cfg['dataloader']['pin_memory']
     )
 
-    # 3. ЗАГРУЗКА МОДЕЛИ ИЗ STAGE 1
     print("\n" + "="*60)
     print("ШАГ 3: ЗАГРУЗКА МОДЕЛИ ИЗ STAGE 1")
     print("="*60)
 
     model = create_model(
         num_classes=label_encoder.num_classes,
-        pretrained=False,  # Загружаем из checkpoint
+        pretrained=False,
         drop_path_rate=cfg['model']['drop_path_rate'],
         device=device
     )
 
-    # Загружаем веса из Stage 1
     stage1_checkpoint = torch.load(
         cfg['model']['pretrained_checkpoint'],
         map_location=device
@@ -144,12 +120,10 @@ def main(config_path: str, eval_only: bool = False):
     print(f"✓ Модель загружена из: {cfg['model']['pretrained_checkpoint']}")
     print(f"  - Epoch Stage 1: {stage1_checkpoint['epoch']}")
 
-    # 4. СОЗДАНИЕ CRITERION С МАСКОЙ ДЛЯ PLANTDOC
     print("\n" + "="*60)
     print("ШАГ 4: НАСТРОЙКА ОБУЧЕНИЯ")
     print("="*60)
 
-    # Получаем маску классов для PlantDoc
     plantdoc_classes = train_dataset.classes
     class_mask = label_encoder.get_dataset_mask(plantdoc_classes)
     class_mask = class_mask.to(device)
@@ -159,14 +133,13 @@ def main(config_path: str, eval_only: bool = False):
     print(f"  - Классов в PlantDoc: {class_mask.sum().item()}")
     print(f"  - Маскированных классов: {label_encoder.num_classes - class_mask.sum().item()}")
 
-    # Веса классов
     if cfg['training']['criterion']['use_class_weights']:
         class_counts = train_dataset.get_class_counts()
         class_weights = label_encoder.get_class_weights(
             class_counts,
             method=cfg['training']['criterion']['weight_method']
         )
-        class_weights = class_weights.to(device)  # Сначала на device
+        class_weights = class_weights.to(device)
         class_weights = class_weights * class_mask.float()
         print(f"✓ Class weights вычислены (method: {cfg['training']['criterion']['weight_method']})")
     else:
@@ -187,7 +160,6 @@ def main(config_path: str, eval_only: bool = False):
             label_smoothing=_loss_cfg['label_smoothing']
         ).to(device)
 
-    # 5. ОПТИМИЗАТОР И SCHEDULER
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=cfg['training']['optimizer']['lr'],
@@ -208,7 +180,6 @@ def main(config_path: str, eval_only: bool = False):
 
     amp_dtype = torch.bfloat16 if cfg['training']['amp_dtype'] == 'bfloat16' else torch.float16
 
-    # 6. СОЗДАНИЕ TRAINER
     if not eval_only:
         print("\n" + "="*60)
         print("ШАГ 5: ИНИЦИАЛИЗАЦИЯ TRAINER")
@@ -231,7 +202,6 @@ def main(config_path: str, eval_only: bool = False):
             experiment_name=cfg['experiment_name']
         )
 
-    # 7. ОБУЧЕНИЕ
     if not eval_only:
         print("\n" + "="*60)
         print("ШАГ 6: ЗАПУСК FINE-TUNING")
@@ -246,12 +216,10 @@ def main(config_path: str, eval_only: bool = False):
         print("ШАГ 6: ОБУЧЕНИЕ ПРОПУЩЕНО (--eval-only)")
         print("="*60)
 
-    # 8. ОЦЕНКА НА VALIDATION SET
     print("\n" + "="*60)
     print("ШАГ 7: ФИНАЛЬНАЯ ОЦЕНКА")
     print("="*60)
 
-    # Загружаем лучшую модель
     best_checkpoint_path = Path(cfg['checkpoints']['save_dir']) / f"{cfg['experiment_name']}_best.pth"
     if best_checkpoint_path.exists():
         checkpoint = torch.load(best_checkpoint_path, map_location=device)
@@ -272,7 +240,6 @@ def main(config_path: str, eval_only: bool = False):
         amp_dtype=amp_dtype
     )
 
-    # Финальный вывод
     print("\n" + "="*60)
     print("STAGE 2 ЗАВЕРШЕН УСПЕШНО!")
     print("="*60)

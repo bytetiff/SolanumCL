@@ -1,14 +1,3 @@
-"""
-Confusion matrix + classification report:
-  Stage 3 Combined (PV+PD+TV) модель  ×  TomatoVillage test set.
-  Только TV классы — без PV/PD классов с support=0.
-
-Результаты:
-  reports/confusion_matrices/stage3c_on_tv/
-
-Запуск:
-    python evaluate_stage3c_on_tv.py
-"""
 
 import sys
 from pathlib import Path
@@ -54,11 +43,9 @@ def main():
               else torch.device('cpu'))
     print(f'Device: {device}')
 
-    # ── Label encoder ──────────────────────────────────────────────────────────
     label_encoder = UnifiedLabelEncoder()
     label_encoder.load(Path('checkpoints/stage1/label_encoder.json'))
 
-    # ── TomatoVillage test dataset ─────────────────────────────────────────────
     val_tf  = create_transforms(image_size=224, is_training=False)
     test_ds = TomatoDataset(
         root_dir=Path('src/data/raw/Tomato-Village/test'),
@@ -68,7 +55,6 @@ def main():
     loader = DataLoader(test_ds, batch_size=32, shuffle=False, num_workers=0)
     print(f'TomatoVillage test: {len(test_ds)} изображений')
 
-    # Индексы TV классов
     tv_class_indices = sorted(
         label_encoder.transform(c) for c in test_ds.classes
     )
@@ -76,7 +62,6 @@ def main():
     tv_class_names_short = [SHORT.get(n, n) for n in tv_class_names_full]
     print(f'TomatoVillage классы ({len(tv_class_indices)}): {tv_class_names_full}')
 
-    # ── Загрузка модели Stage 3 Combined ──────────────────────────────────────
     model = create_model(
         num_classes=label_encoder.num_classes,
         pretrained=False,
@@ -87,7 +72,6 @@ def main():
     model.eval()
     print(f"Model loaded (epoch {ckpt['epoch']}): {CHECKPOINT}")
 
-    # ── Inference ──────────────────────────────────────────────────────────────
     all_labels, all_preds = [], []
     with torch.no_grad():
         for images, labels in tqdm(loader, desc='Inference'):
@@ -104,7 +88,6 @@ def main():
     accuracy = (all_labels == all_preds).mean()
     print(f'\nTV test accuracy (Stage3c model): {accuracy*100:.2f}%')
 
-    # ── Confusion matrix — только TV классы ───────────────────────────────────
     cm = confusion_matrix(all_labels, all_preds, labels=tv_class_indices)
 
     row_sums = cm.sum(axis=1).astype(float)
@@ -141,7 +124,6 @@ def main():
     plt.close()
     print(f'[OK] Confusion matrix: {cm_path}')
 
-    # ── Classification report — только TV классы ──────────────────────────────
     report = classification_report(
         all_labels, all_preds,
         labels=tv_class_indices,

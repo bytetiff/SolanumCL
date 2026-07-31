@@ -1,17 +1,3 @@
-"""
-Grad-CAM: Stage 3 Combined (PV→PD→PV+PD+TV) модель — PlantDoc test set.
-
-Показывает, сохранила ли модель знания о PlantDoc после совместного
-дообучения на PV+PD+TV (knowledge retention через replay).
-
-Генерирует:
-  1. gradcam_grid.pdf     — сводная сетка
-  2. gradcam_detailed.pdf — детальный PDF
-
-Запуск:
-    python generate_gradcam_stage3c_on_pd.py
-    python generate_gradcam_stage3c_on_pd.py --prefer-errors --samples-per-class 4
-"""
 
 import argparse
 import random

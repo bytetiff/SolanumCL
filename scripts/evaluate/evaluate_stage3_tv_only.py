@@ -1,13 +1,3 @@
-"""
-Confusion matrix + classification report для Stage 3:
-  Только классы TomatoVillage — без PV/PD классов с support=0.
-
-Результаты:
-  reports/confusion_matrices/stage3_tv_only/
-
-Запуск:
-    python evaluate_stage3_tv_only.py
-"""
 
 import sys
 from pathlib import Path
@@ -54,11 +44,9 @@ def main():
               else torch.device('cpu'))
     print(f'Device: {device}')
 
-    # ── Label encoder ──────────────────────────────────────────────────────────
     label_encoder = UnifiedLabelEncoder()
     label_encoder.load(Path('checkpoints/stage1/label_encoder.json'))
 
-    # ── TomatoVillage test dataset ─────────────────────────────────────────────
     val_tf  = create_transforms(image_size=224, is_training=False)
     test_ds = TomatoDataset(
         root_dir=Path('src/data/raw/Tomato-Village/test'),
@@ -68,18 +56,13 @@ def main():
     loader = DataLoader(test_ds, batch_size=32, shuffle=False, num_workers=0)
     print(f'TomatoVillage test: {len(test_ds)} изображений')
 
-    # Индексы классов, реально присутствующих в TomatoVillage
-    # test_ds.classes — сырые имена папок ('Early_blight'), transform() делает маппинг
     tv_class_indices = sorted(
         label_encoder.transform(c) for c in test_ds.classes
     )
-    # Полные unified имена — как в остальных classification reports проекта
     tv_class_names_full  = [label_encoder.idx_to_class[i] for i in tv_class_indices]
-    # Короткие имена — только для подписей осей матрицы (длинные не влезают)
     tv_class_names_short = [SHORT.get(n, n) for n in tv_class_names_full]
     print(f'TomatoVillage классы ({len(tv_class_indices)}): {tv_class_names_full}')
 
-    # ── Загрузка модели Stage 3 ────────────────────────────────────────────────
     model = create_model(
         num_classes=label_encoder.num_classes,
         pretrained=False,
@@ -90,7 +73,6 @@ def main():
     model.eval()
     print(f"Model loaded (epoch {ckpt['epoch']}): {CHECKPOINT}")
 
-    # ── Inference ──────────────────────────────────────────────────────────────
     all_labels, all_preds = [], []
     with torch.no_grad():
         for images, labels in tqdm(loader, desc='Inference'):
@@ -104,22 +86,17 @@ def main():
     all_labels = np.array(all_labels)
     all_preds  = np.array(all_preds)
 
-    # ── Accuracy по всей TV test (включая ошибки в PV/PD классы) ──────────────
     accuracy = (all_labels == all_preds).mean()
     print(f'\nTV test accuracy (full, all 15 classes): {accuracy*100:.2f}%')
 
-    # ── Confusion matrix — только TV классы ───────────────────────────────────
-    # Предсказания вне TV классов попадут в "промахи" (их столбцов нет в матрице)
     cm = confusion_matrix(all_labels, all_preds, labels=tv_class_indices)
 
-    # Нормализуем по строкам
     row_sums = cm.sum(axis=1).astype(float)
     row_sums[row_sums == 0] = 1
     cm_norm = cm.astype(float) / row_sums[:, np.newaxis]
 
     SAVE_DIR.mkdir(parents=True, exist_ok=True)
 
-    # ── Построение матрицы ────────────────────────────────────────────────────
     n = len(tv_class_indices)
     fig, ax = plt.subplots(figsize=(max(10, n * 0.9), max(8, n * 0.8)))
 
@@ -148,7 +125,6 @@ def main():
     plt.close()
     print(f'[OK] Confusion matrix: {cm_path}')
 
-    # ── Classification report — только TV классы ──────────────────────────────
     report = classification_report(
         all_labels, all_preds,
         labels=tv_class_indices,
@@ -156,9 +132,6 @@ def main():
         digits=5,
         zero_division=0,
     )
-    # sklearn показывает 'micro avg' вместо 'accuracy', когда передан labels=
-    # и среди предсказаний есть значения вне этого списка (например, PV/PD классы).
-    # recall в micro avg == accuracy по определению — переименовываем для единообразия.
     report = report.replace('     micro avg', '      accuracy')
     print('\n' + report)
 

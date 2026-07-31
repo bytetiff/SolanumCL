@@ -1,59 +1,46 @@
-# Конфигурация для Stage 2: Fine-tuning на PlantDoc
-# ====================================================
 
-# Общие настройки
 experiment_name: "stage2_plantdoc"
 seed: 42
 device: "xpu"  # Intel Arc B580
 
-# Пути к данным
 data:
   root_dir: "src/data/raw"
   plantvillage_dir: "src/data/raw/plantvillage"
   plantdoc_dir: "src/data/raw/plantdoc"
   tomatovillage_dir: "src/data/raw/Tomato-Village"
 
-  # PlantDoc уже разделен на train/test
-  # Будем использовать train для обучения, test для валидации
   use_existing_split: true
 
-  # Аугментации
   image_size: 224
   use_augmentation: true
 
-# Модель
 model:
   name: "convnext_tiny"
-  pretrained: false  # Загружаем из Stage 1
+  pretrained: false
   pretrained_checkpoint: "checkpoints/stage1/stage1_plantvillage_best.pth"
-  num_classes: null  # Из Unified Label Encoder
+  num_classes: null
   drop_path_rate: 0.1
-  freeze_backbone: false  # Fine-tuning всей модели
+  freeze_backbone: false
 
-# Обучение
 training:
-  # Этапы
   stage: 2
   dataset: "PlantDoc"
 
-  # Гиперпараметры
-  num_epochs: 30  # Меньше эпох для fine-tuning
+  num_epochs: 30
   batch_size: 32
 
-  # Оптимизатор (меньший LR для fine-tuning)
   optimizer:
     name: "AdamW"
-    lr: 1e-4  # Меньше чем Stage 1 (3e-4)
+    lr: 1e-4
     weight_decay: 0.01
     betas: [0.9, 0.999]
 
   # Learning Rate Scheduler
   scheduler:
     name: "CosineAnnealingLR"
-    warmup_epochs: 3  # Меньше warmup
+    warmup_epochs: 3
     min_lr: 1e-6
 
-  # Mixed Precision (BF16 без GradScaler!)
   use_amp: true
   amp_dtype: "bfloat16"
   use_grad_scaler: false
@@ -62,8 +49,8 @@ training:
   criterion:
     name: "FocalLoss"          # CrossEntropyLoss | FocalLoss
     focal_gamma: 2.0
-    label_smoothing: 0.1  # Включаем для регуляризации
-    use_class_weights: true  # PlantDoc несбалансирован
+    label_smoothing: 0.1
+    use_class_weights: true
     weight_method: "effective_num"
 
   # Gradient clipping
@@ -82,20 +69,17 @@ ipex:
   optimize_model: true
   optimize_dataloader: false
 
-# Валидация и чекпоинты
 validation:
   val_every_n_epochs: 1
   save_best_only: true
   monitor_metric: "val_accuracy"
   mode: "max"
 
-# Чекпоинты
 checkpoints:
   save_dir: "checkpoints/stage2"
   save_last: true
   save_top_k: 3
 
-# Логирование
 logging:
   tensorboard: true
   tensorboard_dir: "logs/tensorboard/stage2"
@@ -103,7 +87,6 @@ logging:
   csv_log_path: "logs/csv/stage2_training.csv"
   log_every_n_steps: 10
 
-# Метрики
 metrics:
   compute_on_train: false
   compute_on_val: true

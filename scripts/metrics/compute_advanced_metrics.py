@@ -17,17 +17,6 @@ from pathlib import Path
 import json
 
 def compute_forgetting_measure(accuracy_matrix):
-    """
-    Forgetting Measure: average forgetting across all tasks.
-
-    FM = (1/T-1) * sum_{j=1}^{T-1} max_{l∈{1,...,k-1}} (A_{j,l} - A_{j,T})
-
-    Args:
-        accuracy_matrix: dict[stage][dataset] = accuracy
-
-    Returns:
-        FM per dataset and average FM
-    """
     # Extract accuracy matrix
     # Rows = datasets (tasks), Columns = training stages
 
@@ -123,17 +112,6 @@ def compute_backward_transfer(accuracy_matrix):
 
 
 def compute_forward_transfer():
-    """
-    Forward Transfer: ability to use previous knowledge for new tasks.
-
-    FWT = (1/T-1) * sum_{i=2}^{T} (A_{i,i}^{init} - A_{i,i}^{random})
-
-    where A_{i,i}^{init} is accuracy on task i after training on i-1 tasks
-    and A_{i,i}^{random} is accuracy on task i with random initialization
-
-    Since we didn't test random init, we approximate:
-    FWT ≈ improvement from using pretrained weights
-    """
 
     # We can't compute true FWT without random init baseline
     # But we can compute "pretrained transfer" as proxy

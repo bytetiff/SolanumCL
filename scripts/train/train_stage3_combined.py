@@ -1,13 +1,3 @@
-"""
-Stage 3 Combined: Fine-tuning на PlantVillage + PlantDoc + TomatoVillage.
-
-Объединяет все три датасета для максимальной generalization и предотвращения
-catastrophic forgetting через replay/rehearsal подход.
-
-Usage:
-    python train_stage3_combined.py
-    python train_stage3_combined.py --eval-only
-"""
 
 import argparse
 import random
@@ -36,7 +26,6 @@ from src.utils.masked_loss import MaskedCrossEntropyLoss, MaskedFocalLoss
 
 
 def set_seed(seed: int):
-    """Устанавливает random seed для воспроизводимости"""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -47,7 +36,6 @@ def set_seed(seed: int):
 
 
 class SimpleDataset(Dataset):
-    """Простой датасет из списка путей и меток"""
     def __init__(self, image_paths, labels, transform):
         self.image_paths = image_paths
         self.labels = labels
@@ -64,13 +52,6 @@ class SimpleDataset(Dataset):
 
 
 def main(config_path: str, eval_only: bool = False):
-    """
-    Главная функция обучения Stage 3 Combined.
-
-    Args:
-        config_path: Путь к конфигурационному файлу
-        eval_only: Если True, пропустить обучение и только оценить модель
-    """
     print("="*60)
     print("STAGE 3 COMBINED: PLANTVILLAGE + PLANTDOC + TOMATOVILLAGE")
     print("="*60)
@@ -87,7 +68,6 @@ def main(config_path: str, eval_only: bool = False):
             device = "cpu"
     print(f"[OK] Устройство: {device}")
 
-    # 1. ЗАГРУЗКА UNIFIED LABEL ENCODER
     print("\n" + "="*60)
     print("ШАГ 1: ЗАГРУЗКА UNIFIED LABEL ENCODER")
     print("="*60)
@@ -96,12 +76,10 @@ def main(config_path: str, eval_only: bool = False):
     encoder_path = Path("checkpoints/stage1/label_encoder.json")
     label_encoder.load(encoder_path)
 
-    # 2. СОЗДАНИЕ ОБЪЕДИНЕННОГО ДАТАСЕТА
     print("\n" + "="*60)
     print("ШАГ 2: СОЗДАНИЕ ОБЪЕДИНЕННОГО ДАТАСЕТА")
     print("="*60)
 
-    # Трансформации
     train_transform = create_transforms(
         image_size=cfg['data']['image_size'],
         is_training=True,
@@ -113,7 +91,6 @@ def main(config_path: str, eval_only: bool = False):
         is_training=False
     )
 
-    # PlantVillage (полный датасет)
     plantvillage_dataset = TomatoDataset(
         root_dir=Path(cfg['data']['plantvillage_dir']),
         label_encoder=label_encoder,
@@ -159,7 +136,6 @@ def main(config_path: str, eval_only: bool = False):
     print(f"[OK] TomatoVillage Val: {len(tomatovillage_val_dataset)} изображений")
     print(f"[OK] TomatoVillage Test: {len(tomatovillage_test_dataset)} изображений")
 
-    # Объединяем все данные
     all_images = []
     all_labels = []
 
@@ -195,12 +171,10 @@ def main(config_path: str, eval_only: bool = False):
 
     print(f"\n[OK] Объединенный датасет: {len(all_images)} изображений")
 
-    # Создаем train/val/test split (70/15/15)
     train_ratio = cfg['data']['train_ratio']
     val_ratio = cfg['data']['val_ratio']
     test_ratio = cfg['data']['test_ratio']
 
-    # Стратифицированный split
     train_val_imgs, test_imgs, train_val_labels, test_labels = train_test_split(
         all_images, all_labels,
         test_size=test_ratio,
@@ -221,11 +195,9 @@ def main(config_path: str, eval_only: bool = False):
     print(f"  - Val: {len(val_imgs)} ({len(val_imgs)/len(all_images)*100:.1f}%)")
     print(f"  - Test: {len(test_imgs)} ({len(test_imgs)/len(all_images)*100:.1f}%)")
 
-    # Получаем уникальные классы
     unique_classes = list(set(all_labels))
     print(f"\n[OK] Уникальных классов в объединенном датасете: {len(unique_classes)}")
 
-    # Создаем датасеты с трансформациями
     train_dataset = SimpleDataset(train_imgs, train_labels, train_transform)
     val_dataset = SimpleDataset(val_imgs, val_labels, val_transform)
     test_dataset = SimpleDataset(test_imgs, test_labels, val_transform)
@@ -254,7 +226,6 @@ def main(config_path: str, eval_only: bool = False):
         pin_memory=cfg['dataloader']['pin_memory']
     )
 
-    # 3. ЗАГРУЗКА МОДЕЛИ ИЗ STAGE 2 PD-ONLY (цепочка: PV → PD → PV+PD+TV)
     print("\n" + "="*60)
     print("ШАГ 3: ЗАГРУЗКА МОДЕЛИ ИЗ STAGE 2 PD-ONLY")
     print("="*60)
@@ -266,7 +237,6 @@ def main(config_path: str, eval_only: bool = False):
         device=device
     )
 
-    # Загружаем веса из Stage 2 PD-only
     stage2_checkpoint = torch.load(
         cfg['model']['pretrained_checkpoint'],
         map_location=device
@@ -275,12 +245,10 @@ def main(config_path: str, eval_only: bool = False):
     print(f"[OK] Модель загружена из: {cfg['model']['pretrained_checkpoint']}")
     print(f"  - Epoch Stage 2 PD-only: {stage2_checkpoint['epoch']}")
 
-    # 4. СОЗДАНИЕ CRITERION
     print("\n" + "="*60)
     print("ШАГ 4: НАСТРОЙКА ОБУЧЕНИЯ")
     print("="*60)
 
-    # Class mask для объединенного датасета
     class_names_combined = [label_encoder.idx_to_class[i] for i in unique_classes]
     class_mask = label_encoder.get_dataset_mask(class_names_combined)
     class_mask = class_mask.to(device)
@@ -289,12 +257,10 @@ def main(config_path: str, eval_only: bool = False):
     print(f"  - Всего классов в модели: {label_encoder.num_classes}")
     print(f"  - Активных классов: {class_mask.sum().item()}")
 
-    # Веса классов
     if cfg['training']['criterion']['use_class_weights']:
         from collections import Counter
         class_counts_dict = Counter(train_labels)
 
-        # Конвертируем в формат {class_name: count}
         class_counts = {}
         for cls_idx, count in class_counts_dict.items():
             class_name = label_encoder.idx_to_class[cls_idx]
@@ -325,7 +291,6 @@ def main(config_path: str, eval_only: bool = False):
             label_smoothing=_loss_cfg['label_smoothing']
         ).to(device)
 
-    # 5. ОПТИМИЗАТОР И SCHEDULER
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=cfg['training']['optimizer']['lr'],
@@ -345,7 +310,6 @@ def main(config_path: str, eval_only: bool = False):
 
     amp_dtype = torch.bfloat16 if cfg['training']['amp_dtype'] == 'bfloat16' else torch.float16
 
-    # 6. СОЗДАНИЕ TRAINER
     if not eval_only:
         print("\n" + "="*60)
         print("ШАГ 5: ИНИЦИАЛИЗАЦИЯ TRAINER")
@@ -368,7 +332,6 @@ def main(config_path: str, eval_only: bool = False):
             experiment_name=cfg['experiment_name']
         )
 
-    # 7. ОБУЧЕНИЕ
     if not eval_only:
         print("\n" + "="*60)
         print("ШАГ 6: ЗАПУСК ОБУЧЕНИЯ")
@@ -383,12 +346,10 @@ def main(config_path: str, eval_only: bool = False):
         print("ШАГ 6: ОБУЧЕНИЕ ПРОПУЩЕНО (--eval-only)")
         print("="*60)
 
-    # 8. ОЦЕНКА НА TEST SET
     print("\n" + "="*60)
     print("ШАГ 7: ФИНАЛЬНАЯ ОЦЕНКА НА TEST SET")
     print("="*60)
 
-    # Загружаем лучшую модель
     best_checkpoint_path = Path(cfg['checkpoints']['save_dir']) / f"{cfg['experiment_name']}_best.pth"
     if best_checkpoint_path.exists():
         checkpoint = torch.load(best_checkpoint_path, map_location=device)
@@ -409,7 +370,6 @@ def main(config_path: str, eval_only: bool = False):
         amp_dtype=amp_dtype
     )
 
-    # Финальный вывод
     print("\n" + "="*60)
     print("STAGE 3 COMBINED ЗАВЕРШЕН УСПЕШНО!")
     print("="*60)

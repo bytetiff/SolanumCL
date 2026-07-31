@@ -1,16 +1,3 @@
-"""
-Grad-CAM: Stage 3 Combined (PV→PD→PV+PD+TV) модель — TomatoVillage test set.
-
-Показывает активации модели на TomatoVillage после совместного дообучения
-на PV+PD+TV. Только TV классы включаются в визуализацию.
-
-Генерирует:
-  1. gradcam_grid.pdf     — сводная сетка
-  2. gradcam_detailed.pdf — детальный PDF
-
-Запуск:
-    python generate_gradcam_stage3c_on_tv.py
-"""
 
 import argparse
 import random
@@ -79,7 +66,6 @@ def make_overlay(original: np.ndarray, cam: np.ndarray,
 @torch.no_grad()
 def collect_records(loader: DataLoader, model: torch.nn.Module,
                     device: torch.device, tv_class_set: set) -> list:
-    """Inference на TV test. Предсказания вне TV классов помечаются как incorrect."""
     records = []
     for images, labels in tqdm(loader, desc='Inference (TV via Stage3c model)'):
         images = images.to(device)
@@ -95,7 +81,6 @@ def collect_records(loader: DataLoader, model: torch.nn.Module,
                 'true_idx':     lbl_i,
                 'pred_idx':     pred_i,
                 'confidence':   conf.item(),
-                # Предсказание вне TV классов считается ошибкой
                 'correct':      lbl_i == pred_i and pred_i in tv_class_set,
             })
     return records
@@ -207,7 +192,6 @@ def main():
     loader = DataLoader(test_ds, batch_size=32, shuffle=False, num_workers=0)
     print(f'TomatoVillage test: {len(test_ds)} изображений')
 
-    # Множество индексов TV классов (для фильтрации ошибочных предсказаний)
     tv_class_set = set(label_encoder.transform(c) for c in test_ds.classes)
 
     model = create_model(num_classes=label_encoder.num_classes, pretrained=False, device=device)
@@ -220,7 +204,6 @@ def main():
     n_correct = sum(r['correct'] for r in records)
     print(f'\nTV accuracy (Stage3c): {n_correct}/{len(records)} = {n_correct/len(records)*100:.2f}%')
 
-    # Только TV классы
     by_class = defaultdict(list)
     for r in records:
         if r['true_idx'] in tv_class_set:

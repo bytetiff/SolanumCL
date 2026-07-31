@@ -1,18 +1,3 @@
-"""
-Агрегация метрик по всем прогонам эксперимента.
-
-Читает reports/runs/run_*/metrics.json и вычисляет mean ± std
-для всех accuracy, BWT, Forgetting Measure.
-
-Для сравнения Sequential vs Combined применяет:
-  - Paired t-test Стьюдента (scipy.stats.ttest_rel)
-    Нулевая гипотеза H0: mean(seq) == mean(comb)
-    p < 0.05 → статистически значимое различие
-
-Запуск:
-    python aggregate_metrics.py
-    python aggregate_metrics.py --runs-dir reports/runs --out reports/aggregate_metrics.txt
-"""
 
 import argparse
 import json
@@ -21,8 +6,6 @@ from pathlib import Path
 import numpy as np
 from scipy import stats as scipy_stats
 
-
-# ─── Загрузка ─────────────────────────────────────────────────────────────────
 
 def load_runs(runs_dir: Path) -> list[dict]:
     jsons = sorted(runs_dir.glob('run_*/metrics.json'))
@@ -36,8 +19,6 @@ def load_runs(runs_dir: Path) -> list[dict]:
     return runs
 
 
-# ─── Статистика ───────────────────────────────────────────────────────────────
-
 def agg_stats(values: list[float]) -> tuple[float, float]:
     arr = np.array(values)
     return float(arr.mean()), float(arr.std(ddof=1) if len(arr) > 1 else 0.0)
@@ -48,10 +29,6 @@ def collect_key(runs: list[dict], section: str, key: str) -> list[float]:
 
 
 def paired_ttest(a: list[float], b: list[float]) -> tuple[float, float, str]:
-    """
-    Paired t-test Стьюдента (двусторонний).
-    Возвращает (t-statistic, p-value, significance_label).
-    """
     if len(a) < 2 or len(b) < 2 or len(a) != len(b):
         return float('nan'), float('nan'), 'n/a'
     t_stat, p_val = scipy_stats.ttest_rel(a, b)
@@ -65,8 +42,6 @@ def paired_ttest(a: list[float], b: list[float]) -> tuple[float, float, str]:
         sig = 'ns  (p≥0.05)'
     return float(t_stat), float(p_val), sig
 
-
-# ─── Форматирование ───────────────────────────────────────────────────────────
 
 def fmt(mean: float, std: float) -> str:
     return f'{mean*100:.5f}% ± {std*100:.5f}%'
@@ -82,8 +57,6 @@ def fmt_ttest(t: float, p: float, sig: str) -> str:
         return sig
     return f't={t:+.3f}, p={p:.4f}  {sig}'
 
-
-# ─── Главная функция ─────────────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(description='Агрегация метрик по прогонам')
@@ -107,7 +80,6 @@ def main():
         '',
     ]
 
-    # ─── Accuracy ─────────────────────────────────────────────────────────────
     acc_keys = [
         ('Stage 1  → PV',  'stage1_pv'),
         ('Stage 2  → PV',  'stage2pd_pv'),
@@ -133,7 +105,6 @@ def main():
         m, s = agg_stats(vals)
         lines.append(f'  {label:<22}  {fmt(m, s):>42}')
 
-    # ─── T-тест: Stage 3 seq vs Stage 3c по каждому датасету ─────────────────
     ttest_pairs = [
         ('PV: Stage3 seq vs Stage3c',   'accuracy', 'stage3_pv',  'stage3c_pv'),
         ('PD: Stage3 seq vs Stage3c',   'accuracy', 'stage3_pd',  'stage3c_pd'),
@@ -155,13 +126,12 @@ def main():
         if not a or not b:
             lines.append(f'  {label:<30}  {"нет данных":>44}')
             continue
-        delta = np.mean(b) - np.mean(a)   # combined − sequential (положительный = combined лучше)
+        delta = np.mean(b) - np.mean(a)
         sign  = '+' if delta >= 0 else ''
         t, p, sig = paired_ttest(a, b)
         lines.append(
             f'  {label:<30}  {sign}{delta*100:+.5f}%  {fmt_ttest(t, p, sig):>32}')
 
-    # ─── BWT ──────────────────────────────────────────────────────────────────
     lines += [f'\n{"─"*80}', '  Backward Transfer (BWT)', f'{"─"*80}',
               f'  {"Стратегия":<22}  {"Mean ± Std":>42}', f'  {"─"*66}']
 
@@ -179,7 +149,6 @@ def main():
         delta = np.mean(bwt_comb) - np.mean(bwt_seq)
         lines.append(f'\n  T-тест BWT (seq vs comb): Δ={delta*100:+.5f}%  {fmt_ttest(t, p, sig)}')
 
-    # ─── Forgetting Measure ───────────────────────────────────────────────────
     lines += [f'\n{"─"*80}', '  Forgetting Measure (F)', f'{"─"*80}',
               f'  {"Метрика":<22}  {"Mean ± Std":>42}', f'  {"─"*66}']
 
@@ -199,7 +168,6 @@ def main():
         m, s = agg_stats(vals)
         lines.append(f'  {label:<22}  {fmt_signed(m, s):>42}')
 
-    # T-тест для avg forgetting
     f_seq  = collect_key(runs, 'forgetting', 'sequential_avg')
     f_comb = collect_key(runs, 'forgetting', 'combined_avg')
     if f_seq and f_comb:
@@ -207,7 +175,6 @@ def main():
         delta = np.mean(f_comb) - np.mean(f_seq)
         lines.append(f'\n  T-тест Avg F (seq vs comb): Δ={delta*100:+.5f}%  {fmt_ttest(t, p, sig)}')
 
-    # ─── Итог ─────────────────────────────────────────────────────────────────
     lines += [f'\n{"─"*80}', '  Seeds использованных прогонов:']
     seeds = [r.get('seed', r.get('run_id', '?')) for r in runs]
     lines.append(f'  {seeds}')

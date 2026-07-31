@@ -1,17 +1,3 @@
-"""
-Grad-CAM: Stage 3 Combined (PV+PD+TV) модель — объединённый тест PV+PD+TV.
-
-Загружает все три тест-сета, объединяет их и строит единую визуализацию
-по всем классам, присутствующим хотя бы в одном датасете.
-
-Генерирует:
-  1. gradcam_grid.pdf     — сводная сетка (строки=классы, ячейки=GradCAM overlay)
-  2. gradcam_detailed.pdf — детальный PDF (страница на класс: original + overlay)
-
-Запуск:
-    python generate_gradcam_stage3c_on_all.py
-    python generate_gradcam_stage3c_on_all.py --samples-per-class 4
-"""
 
 import argparse
 import random
@@ -202,7 +188,6 @@ def main():
 
     transform = create_transforms(image_size=224, is_training=False)
 
-    # ── PlantVillage test (seed=42, 70/15/15) ─────────────────────────────────
     pv_full = TomatoDataset(
         root_dir=Path('src/data/raw/plantvillage'),
         label_encoder=label_encoder, transform=transform)
@@ -210,28 +195,24 @@ def main():
     pv_loader = DataLoader(pv_test, batch_size=32, shuffle=False, num_workers=0)
     print(f'PlantVillage test:  {len(pv_test)} изображений')
 
-    # ── PlantDoc test (официальный сплит) ─────────────────────────────────────
     pd_test = TomatoDataset(
         root_dir=Path('src/data/raw/plantdoc/test'),
         label_encoder=label_encoder, transform=transform)
     pd_loader = DataLoader(pd_test, batch_size=32, shuffle=False, num_workers=0)
     print(f'PlantDoc test:      {len(pd_test)} изображений')
 
-    # ── TomatoVillage test (официальный сплит) ────────────────────────────────
     tv_test = TomatoDataset(
         root_dir=Path('src/data/raw/Tomato-Village/test'),
         label_encoder=label_encoder, transform=transform)
     tv_loader = DataLoader(tv_test, batch_size=32, shuffle=False, num_workers=0)
     print(f'TomatoVillage test: {len(tv_test)} изображений')
 
-    # ── Модель (NO ipex.optimize — несовместимо с GradCAM) ────────────────────
     model = create_model(num_classes=label_encoder.num_classes, pretrained=False, device=device)
     ckpt  = torch.load(args.checkpoint, map_location=device)
     model.load_state_dict(ckpt['model_state_dict'])
     model.eval()
     print(f"Model loaded (epoch {ckpt['epoch']})")
 
-    # ── Inference на всех трёх тест-сетах ────────────────────────────────────
     records  = collect_records(pv_loader, model, device, 'PV')
     records += collect_records(pd_loader, model, device, 'PD')
     records += collect_records(tv_loader, model, device, 'TV')
@@ -240,7 +221,6 @@ def main():
     print(f'\nОбщая accuracy (Stage3c, PV+PD+TV test): '
           f'{n_correct}/{len(records)} = {n_correct/len(records)*100:.2f}%')
 
-    # ── Выборка: preferred correct, fallback incorrect ────────────────────────
     by_class = defaultdict(list)
     for r in records:
         by_class[r['true_idx']].append(r)
@@ -258,11 +238,9 @@ def main():
     print(f'GradCAM targets: {sum(len(v) for v in selected.values())} images '
           f'({len(selected)} classes × up to {args.samples_per_class})')
 
-    # ── GradCAM ────────────────────────────────────────────────────────────────
     gradcam = GradCAM(model)
     compute_gradcams(selected, gradcam, device)
 
-    # ── Вывод ─────────────────────────────────────────────────────────────────
     plot_summary_grid(selected, class_names, out_dir / 'gradcam_grid.pdf', args.samples_per_class)
     plot_detailed_pdf(selected, class_names, out_dir / 'gradcam_detailed.pdf', args.samples_per_class)
     print(f'\nAll GradCAM outputs saved to: {out_dir}')

@@ -1,13 +1,3 @@
-"""
-Полная таблица по всем 10 прогонам + графики метрик.
-Сохраняет:
-  reports/full_table.csv
-  reports/plots/01_accuracy_bars.png
-  reports/plots/02_accuracy_boxplots.png
-  reports/plots/03_bwt_forgetting.png
-  reports/plots/04_heatmap_all_runs.png
-  reports/plots/05_per_run_lines.png
-"""
 
 import json
 import numpy as np
@@ -18,13 +8,11 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 from pathlib import Path
 
-# ── пути ──────────────────────────────────────────────────────────────────────
 RUNS_DIR   = Path('reports/runs')
 OUT_DIR    = Path('reports/plots')
 TABLE_PATH = Path('reports/full_table.csv')
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# ── загрузка данных ────────────────────────────────────────────────────────────
 records = []
 for run_dir in sorted(RUNS_DIR.glob('run_*')):
     p = run_dir / 'metrics.json'
@@ -43,7 +31,6 @@ for run_dir in sorted(RUNS_DIR.glob('run_*')):
 df = pd.DataFrame(records).set_index('run')
 print(f"Загружено прогонов: {len(df)}")
 
-# ── красивые имена колонок для таблицы ────────────────────────────────────────
 RENAME = {
     'stage1_pv':   'Stage1 → PV',
     'stage2pd_pv': 'Stage2(seq) → PV',
@@ -66,9 +53,7 @@ RENAME = {
     'f_combined_avg':  'F Combined Avg',
 }
 
-# ── сохранить CSV ──────────────────────────────────────────────────────────────
 df_pretty = df.rename(columns=RENAME)
-# добавить строку mean и std
 mean_row = df_pretty.mean().rename('mean')
 std_row  = df_pretty.std(ddof=1).rename('std')
 df_export = pd.concat([df_pretty, mean_row.to_frame().T, std_row.to_frame().T])
@@ -77,7 +62,6 @@ df_export = df_export.round(5)
 df_export.to_csv(TABLE_PATH, encoding='utf-8-sig')
 print(f"Таблица сохранена: {TABLE_PATH}")
 
-# ── стиль ─────────────────────────────────────────────────────────────────────
 plt.rcParams.update({
     'figure.dpi': 150,
     'font.size': 10,
@@ -90,9 +74,6 @@ SEQ_COLOR  = '#E07B54'
 COMB_COLOR = '#5B9BD5'
 BASE_COLOR = '#7CAE7A'
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# ГРАФИК 1 — Grouped bar: accuracy Sequential vs Combined (Stage 3)
-# ═══════════════════════════════════════════════════════════════════════════════
 fig, ax = plt.subplots(figsize=(10, 6))
 
 datasets   = ['PV', 'PD', 'TV']
@@ -128,9 +109,6 @@ fig.savefig(OUT_DIR / '01_accuracy_bars.png')
 plt.close(fig)
 print("Сохранён: 01_accuracy_bars.png")
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# ГРАФИК 2 — Box plots: все метрики accuracy по 10 прогонам
-# ═══════════════════════════════════════════════════════════════════════════════
 ACC_COLS = [
     ('stage1_pv',   'Stage1\nPV',   BASE_COLOR),
     ('stage2pd_pv', 'Stage2\nPV',   SEQ_COLOR),
@@ -175,9 +153,6 @@ fig.savefig(OUT_DIR / '02_accuracy_boxplots.png')
 plt.close(fig)
 print("Сохранён: 02_accuracy_boxplots.png")
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# ГРАФИК 3 — BWT и Forgetting Measure (bar + scatter)
-# ═══════════════════════════════════════════════════════════════════════════════
 fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
 # BWT
@@ -236,9 +211,6 @@ fig.savefig(OUT_DIR / '03_bwt_forgetting.png')
 plt.close(fig)
 print("Сохранён: 03_bwt_forgetting.png")
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# ГРАФИК 4 — Heatmap: все 10 прогонов × все метрики accuracy
-# ═══════════════════════════════════════════════════════════════════════════════
 import matplotlib.cm as cm
 
 ACC_ORDER = ['stage1_pv',
@@ -265,7 +237,6 @@ ax.set_xticklabels([f'Run {r}' for r in df.index], fontsize=9)
 ax.set_yticks(range(len(ACC_ORDER)))
 ax.set_yticklabels(YLABELS, fontsize=9)
 
-# числа в ячейках
 for i in range(len(df)):
     for j in range(len(ACC_ORDER)):
         val = heat_data[i, j]
@@ -273,7 +244,6 @@ for i in range(len(df)):
         ax.text(i, j, f'{val:.1f}', ha='center', va='center',
                 fontsize=8, color=color)
 
-# разделители этапов
 ax.axhline(0.5,  color='white', linewidth=2)
 ax.axhline(2.5,  color='white', linewidth=2)
 ax.axhline(4.5,  color='white', linewidth=2)
@@ -288,9 +258,6 @@ fig.savefig(OUT_DIR / '04_heatmap_all_runs.png')
 plt.close(fig)
 print("Сохранён: 04_heatmap_all_runs.png")
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# ГРАФИК 5 — Per-run линейный: ключевые метрики по прогонам
-# ═══════════════════════════════════════════════════════════════════════════════
 fig, axes = plt.subplots(2, 2, figsize=(13, 9))
 run_ids = list(df.index)
 x = np.arange(len(run_ids))
@@ -327,11 +294,9 @@ fig.savefig(OUT_DIR / '05_per_run_lines.png')
 plt.close(fig)
 print("Сохранён: 05_per_run_lines.png")
 
-# ── итог ──────────────────────────────────────────────────────────────────────
 print(f"\nВсе файлы сохранены в: {OUT_DIR}/")
 print(f"Таблица: {TABLE_PATH}")
 
-# ── вывод полной таблицы в консоль ────────────────────────────────────────────
 print("\n" + "="*80)
 print("ПОЛНАЯ ТАБЛИЦА (accuracy, %)")
 print("="*80)

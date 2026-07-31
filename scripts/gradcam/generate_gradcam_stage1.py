@@ -1,16 +1,3 @@
-"""
-Grad-CAM визуализация для Stage 1 (PlantVillage).
-
-Генерирует:
-  1. gradcam_grid.pdf     — сводная сетка (строки=классы, ячейки=GradCAM overlay)
-  2. gradcam_detailed.pdf — детальный PDF (страница на класс: original + overlay)
-
-Важно: НЕ вызывает ipex.optimize() — gradient hooks несовместимы с IPEX.
-
-Запуск:
-    python generate_gradcam_stage1.py
-    python generate_gradcam_stage1.py --samples-per-class 4 --out-dir reports/gradcam_stage1
-"""
 
 import argparse
 import random
@@ -36,8 +23,6 @@ from src.models import create_model
 from src.utils.gradcam import GradCAM
 
 
-# ─── Short class name mapping ─────────────────────────────────────────────────
-
 SHORT = {
     'Tomato_Bacterial_spot':                       'Bacterial Spot',
     'Tomato_Early_blight':                         'Early Blight',
@@ -61,10 +46,7 @@ def short(name: str) -> str:
     return SHORT.get(name, name)
 
 
-# ─── Image helpers ────────────────────────────────────────────────────────────
-
 def denormalize(tensor: torch.Tensor) -> np.ndarray:
-    """Inverse ImageNet normalisation → HWC uint8 [0, 255]."""
     mean = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
     std  = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
     img  = (tensor.cpu().float() * std + mean).clamp(0, 1)
@@ -81,8 +63,6 @@ def make_overlay(original: np.ndarray, cam: np.ndarray,
     blend = heat.astype(np.float32) * alpha + original.astype(np.float32) * (1 - alpha)
     return np.clip(blend, 0, 255).astype(np.uint8)
 
-
-# ─── Inference ────────────────────────────────────────────────────────────────
 
 @torch.no_grad()
 def collect_test_records(loader: DataLoader, model: torch.nn.Module,
@@ -106,8 +86,6 @@ def collect_test_records(loader: DataLoader, model: torch.nn.Module,
     return records
 
 
-# ─── GradCAM generation ───────────────────────────────────────────────────────
-
 def _cam_for_record(record: dict, gradcam: GradCAM,
                     device: torch.device) -> np.ndarray:
     """
@@ -130,8 +108,6 @@ def compute_gradcams(selected: dict, gradcam: GradCAM,
             rec['cam']     = cam
             rec['overlay'] = overlay
 
-
-# ─── Plot 1: compact summary grid ────────────────────────────────────────────
 
 def plot_summary_grid(selected: dict, class_names: list,
                       out_path: Path, samples_per_class: int) -> None:
@@ -166,7 +142,7 @@ def plot_summary_grid(selected: dict, class_names: list,
             if col_i < len(recs):
                 rec = recs[col_i]
                 ax.imshow(rec['overlay'])
-                mark = '' if rec['correct'] else '  \u2717'  # ✗ for errors
+                mark = '' if rec['correct'] else '  \u2717'
                 ax.set_title(f"{rec['confidence'] * 100:.1f}%{mark}",
                              fontsize=8.5, pad=2)
             ax.axis('off')
@@ -190,8 +166,6 @@ def plot_summary_grid(selected: dict, class_names: list,
     plt.close()
     print(f'[OK] Summary grid: {out_path}')
 
-
-# ─── Plot 2: detailed per-class PDF ──────────────────────────────────────────
 
 def plot_detailed_pdf(selected: dict, class_names: list,
                       out_path: Path, samples_per_class: int) -> None:
@@ -218,7 +192,6 @@ def plot_detailed_pdf(selected: dict, class_names: list,
                 axes = axes.reshape(2, 1)
 
             for col_i, rec in enumerate(recs):
-                # ── top row: original ─────────────────────────────────────
                 ax_o = axes[0, col_i]
                 ax_o.imshow(rec['original_img'])
                 ax_o.set_title(
@@ -227,7 +200,6 @@ def plot_detailed_pdf(selected: dict, class_names: list,
                 )
                 ax_o.axis('off')
 
-                # ── bottom row: GradCAM overlay ───────────────────────────
                 ax_g = axes[1, col_i]
                 ax_g.imshow(rec['overlay'])
                 pred_name = short(class_names[rec['pred_idx']])
@@ -250,8 +222,6 @@ def plot_detailed_pdf(selected: dict, class_names: list,
 
     print(f'[OK] Detailed PDF: {out_path}')
 
-
-# ─── Entry point ──────────────────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(
@@ -277,13 +247,11 @@ def main():
               else torch.device('cpu'))
     print(f'Device: {device}')
 
-    # ── Label encoder ──────────────────────────────────────────────────────────
     label_encoder = UnifiedLabelEncoder()
     label_encoder.load(Path('checkpoints/stage1/label_encoder.json'))
     class_names = [label_encoder.idx_to_class[i]
                    for i in range(label_encoder.num_classes)]
 
-    # ── Dataset (test split only) ──────────────────────────────────────────────
     transform = create_transforms(image_size=224, is_training=False)
     full_ds   = TomatoDataset(
         root_dir=Path('src/data/raw/plantvillage'),
@@ -298,8 +266,6 @@ def main():
     loader = DataLoader(test_ds, batch_size=32, shuffle=False, num_workers=0)
     print(f'Test set: {len(test_ds)} images')
 
-    # ── Model ──────────────────────────────────────────────────────────────────
-    # IMPORTANT: do NOT call ipex.optimize() — gradient hooks are incompatible
     # with IPEX-fused layers.  Model runs in float32 for correct GradCAM grads.
     model = create_model(
         num_classes=label_encoder.num_classes,
@@ -311,13 +277,11 @@ def main():
     model.eval()
     print(f"Model loaded  (epoch {ckpt['epoch']})")
 
-    # ── Collect test records ───────────────────────────────────────────────────
     records   = collect_test_records(loader, model, device)
     n_correct = sum(r['correct'] for r in records)
     print(f'Test accuracy: {n_correct}/{len(records)} = '
           f'{n_correct / len(records) * 100:.2f}%')
 
-    # ── Select samples per class ───────────────────────────────────────────────
     by_class = defaultdict(list)
     for r in records:
         by_class[r['true_idx']].append(r)
@@ -338,12 +302,9 @@ def main():
     print(f'GradCAM targets: {total_cams} images '
           f'({len(selected)} classes × up to {args.samples_per_class} each)')
 
-    # ── GradCAM ────────────────────────────────────────────────────────────────
-    # GradCAM hooks on model.model.convnext.encoder.stages[-1]  (7×7 feature map)
     gradcam = GradCAM(model)
     compute_gradcams(selected, gradcam, device)
 
-    # ── Save outputs ───────────────────────────────────────────────────────────
     plot_summary_grid(
         selected, class_names,
         out_dir / 'gradcam_grid.pdf',

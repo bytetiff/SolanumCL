@@ -1,16 +1,3 @@
-"""
-Confusion matrix + classification report:
-  Stage 3 (PV→PD→TV) модель  ×  PlantDoc test set.
-  Только PD классы — без TV-only классов с support=0.
-
-Измеряет catastrophic forgetting после Stage 3.
-
-Результаты:
-  reports/confusion_matrices/stage3_on_pd/
-
-Запуск:
-    python evaluate_stage3_on_pd.py
-"""
 
 import sys
 from pathlib import Path
@@ -57,11 +44,9 @@ def main():
               else torch.device('cpu'))
     print(f'Device: {device}')
 
-    # ── Label encoder ──────────────────────────────────────────────────────────
     label_encoder = UnifiedLabelEncoder()
     label_encoder.load(Path('checkpoints/stage1/label_encoder.json'))
 
-    # ── PlantDoc test (официальный сплит авторов) ─────────────────────────────
     val_tf  = create_transforms(image_size=224, is_training=False)
     test_ds = TomatoDataset(
         root_dir=Path('src/data/raw/plantdoc/test'),
@@ -71,7 +56,6 @@ def main():
     loader = DataLoader(test_ds, batch_size=32, shuffle=False, num_workers=0)
     print(f'PlantDoc test: {len(test_ds)} изображений')
 
-    # Индексы PD классов (только те, что реально есть в PlantDoc test)
     pd_class_indices = sorted(
         label_encoder.transform(c) for c in test_ds.classes
     )
@@ -79,7 +63,6 @@ def main():
     pd_class_names_short = [SHORT.get(n, n) for n in pd_class_names_full]
     print(f'PlantDoc классы ({len(pd_class_indices)}): {pd_class_names_full}')
 
-    # ── Загрузка модели Stage 3 ────────────────────────────────────────────────
     model = create_model(
         num_classes=label_encoder.num_classes,
         pretrained=False,
@@ -90,7 +73,6 @@ def main():
     model.eval()
     print(f"Model loaded (epoch {ckpt['epoch']}): {CHECKPOINT}")
 
-    # ── Inference ──────────────────────────────────────────────────────────────
     all_labels, all_preds = [], []
     with torch.no_grad():
         for images, labels in tqdm(loader, desc='Inference'):
@@ -107,7 +89,6 @@ def main():
     accuracy = (all_labels == all_preds).mean()
     print(f'\nPD test accuracy (Stage3 model): {accuracy*100:.2f}%')
 
-    # ── Confusion matrix — только PD классы ───────────────────────────────────
     cm = confusion_matrix(all_labels, all_preds, labels=pd_class_indices)
 
     row_sums = cm.sum(axis=1).astype(float)
@@ -144,7 +125,6 @@ def main():
     plt.close()
     print(f'[OK] Confusion matrix: {cm_path}')
 
-    # ── Classification report — только PD классы ──────────────────────────────
     report = classification_report(
         all_labels, all_preds,
         labels=pd_class_indices,

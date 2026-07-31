@@ -1,16 +1,3 @@
-"""
-Confusion matrix + classification report:
-  Stage 3 (PV→PD→TV) модель  ×  PlantVillage test set.
-  Только PV классы — без TV-only классов с support=0.
-
-Измеряет catastrophic forgetting после Stage 3.
-
-Результаты:
-  reports/confusion_matrices/stage3_on_pv/
-
-Запуск:
-    python evaluate_stage3_on_pv.py
-"""
 
 import sys
 from pathlib import Path
@@ -57,11 +44,9 @@ def main():
               else torch.device('cpu'))
     print(f'Device: {device}')
 
-    # ── Label encoder ──────────────────────────────────────────────────────────
     label_encoder = UnifiedLabelEncoder()
     label_encoder.load(Path('checkpoints/stage1/label_encoder.json'))
 
-    # ── PlantVillage test split (seed=42, 70/15/15 — идентично Stage 1) ───────
     val_tf  = create_transforms(image_size=224, is_training=False)
     full_ds = TomatoDataset(
         root_dir=Path('src/data/raw/plantvillage'),
@@ -74,7 +59,6 @@ def main():
     loader = DataLoader(test_ds, batch_size=32, shuffle=False, num_workers=0)
     print(f'PlantVillage test: {len(test_ds)} изображений')
 
-    # Индексы PV классов (raw имена папок у PV совпадают с unified именами)
     pv_class_indices = sorted(
         label_encoder.transform(c) for c in full_ds.classes
     )
@@ -82,7 +66,6 @@ def main():
     pv_class_names_short = [SHORT.get(n, n) for n in pv_class_names_full]
     print(f'PlantVillage классы ({len(pv_class_indices)}): {pv_class_names_full}')
 
-    # ── Загрузка модели Stage 3 ────────────────────────────────────────────────
     model = create_model(
         num_classes=label_encoder.num_classes,
         pretrained=False,
@@ -93,7 +76,6 @@ def main():
     model.eval()
     print(f"Model loaded (epoch {ckpt['epoch']}): {CHECKPOINT}")
 
-    # ── Inference ──────────────────────────────────────────────────────────────
     all_labels, all_preds = [], []
     with torch.no_grad():
         for images, labels in tqdm(loader, desc='Inference'):
@@ -110,7 +92,6 @@ def main():
     accuracy = (all_labels == all_preds).mean()
     print(f'\nPV test accuracy (Stage3 model): {accuracy*100:.2f}%')
 
-    # ── Confusion matrix — только PV классы ───────────────────────────────────
     cm = confusion_matrix(all_labels, all_preds, labels=pv_class_indices)
 
     row_sums = cm.sum(axis=1).astype(float)
@@ -147,7 +128,6 @@ def main():
     plt.close()
     print(f'[OK] Confusion matrix: {cm_path}')
 
-    # ── Classification report — только PV классы ──────────────────────────────
     report = classification_report(
         all_labels, all_preds,
         labels=pv_class_indices,

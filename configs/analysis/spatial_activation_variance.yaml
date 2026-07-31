@@ -1,0 +1,52 @@
+# Spatial Activation Variance Analysis
+# Measures the variance of feature map activations across spatial positions
+# low variance = diffuse patterns spread across the image.
+#
+# Metric per image:
+#
+#
+# Usage:
+#   python scripts/analysis/spatial_activation_variance.py
+#   python scripts/analysis/spatial_activation_variance.py \
+#       --config configs/analysis/spatial_activation_variance.yaml
+
+experiment_name: "spatial_activation_variance"
+
+# Device
+device: "xpu"           # xpu | cuda | cpu  (auto-fallback to cpu if unavailable)
+
+# Stage-1 checkpoint (frozen backbone)
+checkpoint: "checkpoints/stage1/stage1_plantvillage_best.pth"
+
+# Data paths (relative to project root)
+data:
+  plantvillage_dir:  "src/data/raw/plantvillage"
+  plantdoc_dir:      "src/data/raw/plantdoc"
+  tomatovillage_dir: "src/data/raw/Tomato-Village"
+  image_size: 224
+  batch_size: 32
+  num_workers: 0      # 0 on Windows (IPEX subprocess issues)
+  pv_train_ratio: 0.70
+  pv_val_ratio:   0.15
+  pv_test_ratio:  0.15
+  pv_split_seed:  42
+
+# ConvNeXt-Tiny stage outputs to hook:
+target_stages: [2, 3]
+
+# Channel heatmap settings
+top_k_channels: 50          # top-K channels by peak variance across classes
+
+# Bootstrap CI for small classes (PlantDoc n~7-8 per class)
+bootstrap_resamples: 500
+small_class_threshold: 15   # classes with n < threshold get hatch + CI
+
+# Mixed precision
+amp:
+  enabled: true
+  dtype: "bfloat16"
+
+# Output
+output:
+  dir: "reports/spatial_variance"
+  dpi: 150

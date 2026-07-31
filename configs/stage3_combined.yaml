@@ -1,53 +1,41 @@
-# Конфигурация для Stage 3 Combined: Fine-tuning на всех датасетах
-# ========================================================================
 
-# Общие настройки
 experiment_name: "stage3_combined"
 seed: 42
 device: "xpu"  # Intel Arc B580
 
-# Пути к данным
 data:
   root_dir: "src/data/raw"
   plantvillage_dir: "src/data/raw/plantvillage"
   plantdoc_dir: "src/data/raw/plantdoc"
   tomatovillage_dir: "src/data/raw/Tomato-Village"
 
-  # Объединяем PlantVillage + PlantDoc + TomatoVillage
   use_combined_dataset: true
 
-  # Split для объединенной выборки (70/15/15)
   train_ratio: 0.70
   val_ratio: 0.15
   test_ratio: 0.15
 
-  # Аугментации
   image_size: 224
   use_augmentation: true
 
-# Модель
 model:
   name: "convnext_tiny"
-  pretrained: false  # Загружаем из Stage 2 PD-only (цепочка: PV → PD → PV+PD+TV)
+  pretrained: false
   pretrained_checkpoint: "checkpoints/stage2/stage2_plantdoc_best.pth"
-  num_classes: null  # Из Unified Label Encoder
-  drop_path_rate: 0.0  # Отключаем drop_path
-  freeze_backbone: false  # Fine-tuning всей модели
+  num_classes: null
+  drop_path_rate: 0.0
+  freeze_backbone: false
 
-# Обучение
 training:
-  # Этапы
   stage: 3
   dataset: "PlantVillage+PlantDoc+TomatoVillage"
 
-  # Гиперпараметры
-  num_epochs: 12  # Немного больше из-за TomatoVillage
+  num_epochs: 12
   batch_size: 32
 
-  # Оптимизатор
   optimizer:
     name: "AdamW"
-    lr: 5e-5  # Низкий LR для fine-tuning
+    lr: 5e-5
     weight_decay: 0.01
     betas: [0.9, 0.999]
 
@@ -58,7 +46,7 @@ training:
     min_lr: 1e-6
 
   # Mixed Precision
-  use_amp: true  # BF16 для IPEX совместимости
+  use_amp: true
   amp_dtype: "bfloat16"
   use_grad_scaler: false
 
@@ -67,7 +55,7 @@ training:
     name: "FocalLoss"          # CrossEntropyLoss | FocalLoss
     focal_gamma: 2.0
     label_smoothing: 0.0
-    use_class_weights: true    # Все три датасета объединены, дисбаланс есть
+    use_class_weights: true
     weight_method: "effective_num"
 
   # Gradient clipping
@@ -86,20 +74,17 @@ ipex:
   optimize_model: true
   optimize_dataloader: false
 
-# Валидация и чекпоинты
 validation:
   val_every_n_epochs: 1
   save_best_only: true
   monitor_metric: "val_accuracy"
   mode: "max"
 
-# Чекпоинты
 checkpoints:
   save_dir: "checkpoints/stage3_combined"
   save_last: true
   save_top_k: 3
 
-# Логирование
 logging:
   tensorboard: true
   tensorboard_dir: "logs/tensorboard/stage3_combined"
@@ -107,7 +92,6 @@ logging:
   csv_log_path: "logs/csv/stage3_combined_training.csv"
   log_every_n_steps: 10
 
-# Метрики
 metrics:
   compute_on_train: false
   compute_on_val: true

@@ -1,14 +1,3 @@
-"""
-Запуск 10 прогонов эксперимента последовательно.
-
-Каждый прогон: train stage1 → stage2 → stage2c → stage3 → stage3c → eval → metrics.
-
-Запуск (из корня проекта):
-    python scripts/experiment/run_all_experiments.py                    # 10 прогонов, без GradCAM
-    python scripts/experiment/run_all_experiments.py --num-runs 3       # 3 прогона для проверки
-    python scripts/experiment/run_all_experiments.py --with-gradcam     # включить GradCAM (медленно)
-    python scripts/experiment/run_all_experiments.py --start-from 4     # продолжить с прогона 04
-"""
 
 import argparse
 import subprocess
@@ -55,7 +44,7 @@ def main():
 
         cmd = [py, 'scripts/experiment/run_experiment.py', '--run-id', run_id, '--seed', str(seed)]
         if args.with_gradcam:
-            pass   # GradCAM включён по умолчанию в run_experiment.py
+            pass
         else:
             cmd.append('--skip-gradcam')
         if args.skip_training:
@@ -69,7 +58,6 @@ def main():
         else:
             print(f'\n[OK] Прогон {run_id} завершён.')
 
-    # ── Агрегация после всех прогонов ─────────────────────────────────────────
     completed = n_runs - len(failed)
     print(f'\n{"="*60}')
     print(f'  Завершено прогонов: {completed}/{n_runs}')

@@ -58,19 +58,19 @@ def compute_roc_pr_auc_for_model(model, test_loader, dataset_name, device="xpu")
         if y_true_binary.sum() == 0:
             continue
 
-        # ROC-AUC
         try:
             roc_auc = roc_auc_score(y_true_binary, y_scores)
+        except ValueError:
+            roc_auc = None
+        if roc_auc is not None:
             roc_auc_scores[class_idx] = roc_auc
-        except:
-            pass
 
-        # PR-AUC
         try:
             pr_auc = average_precision_score(y_true_binary, y_scores)
+        except ValueError:
+            pr_auc = None
+        if pr_auc is not None:
             pr_auc_scores[class_idx] = pr_auc
-        except:
-            pass
 
     # Macro average
     macro_roc_auc = np.mean(list(roc_auc_scores.values())) if roc_auc_scores else 0.0

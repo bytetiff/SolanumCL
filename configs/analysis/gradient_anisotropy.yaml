@@ -1,0 +1,55 @@
+# Gradient Anisotropy Analysis
+# Measures how anisotropic the weight gradients are at pwconv1/pwconv2
+# layers of ConvNeXt-Tiny stages 2 and 3, separately for each dataset.
+#
+# Method:
+#
+# Usage:
+#   python scripts/analysis/gradient_anisotropy.py \
+#       --config configs/analysis/gradient_anisotropy.yaml
+
+experiment_name: "gradient_anisotropy"
+
+# Device
+device: "xpu"           # xpu | cuda | cpu  (auto-fallback to cpu if unavailable)
+
+# Stage-1 checkpoint (backbone initialisation)
+checkpoint: "checkpoints/stage1/stage1_plantvillage_best.pth"
+
+# Data paths (relative to project root)
+data:
+  plantvillage_dir:  "src/data/raw/plantvillage"
+  plantdoc_dir:      "src/data/raw/plantdoc"
+  tomatovillage_dir: "src/data/raw/Tomato-Village"
+  image_size: 224
+  batch_size: 32
+  num_workers: 0      # 0 on Windows
+  # PlantVillage uses random 70/15/15 split; analysis uses train split
+  pv_train_ratio: 0.70
+  pv_val_ratio:   0.15
+  pv_test_ratio:  0.15
+  pv_split_seed:  42   # reproducible split
+
+# ConvNeXt target layers
+# For each stage s, analyse all blocks (BLOCKS_PER_STAGE = {2:9, 3:3})
+target_stages: [2, 3]   # stages to analyse
+target_layers: ["p1", "p2"]   # pwconv1, pwconv2
+
+# SVD / anisotropy settings
+cum_var_threshold: 0.90    # k* threshold (90% cumulative variance)
+max_singular_values: 128   # keep top-N singular values (0 = all)
+
+# Mixed precision for forward pass
+amp:
+  enabled: true
+  dtype: "bfloat16"
+
+# Output
+output:
+  dir: "reports/anisotropy"
+  save_npy: true            # save raw G matrices and singular value arrays
+  plot_spectra: true        # singular value decay curves per layer
+  plot_cumvar: true         # cumulative variance curves
+  plot_k_heatmap: true
+  plot_ar_heatmap: true
+  dpi: 150

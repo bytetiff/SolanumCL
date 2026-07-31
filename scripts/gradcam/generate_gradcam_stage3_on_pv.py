@@ -1,17 +1,3 @@
-"""
-Grad-CAM: Stage 3 (PV→PD→TV) модель — оценка на PlantVillage test set.
-
-Визуализирует catastrophic forgetting (или retention) PlantVillage знаний
-после финального дообучения на TomatoVillage.
-
-Генерирует:
-  1. gradcam_grid.pdf     — сводная сетка (строки=классы, ячейки=GradCAM overlay)
-  2. gradcam_detailed.pdf — детальный PDF (страница на класс: original + overlay)
-
-Запуск:
-    python generate_gradcam_stage3_on_pv.py
-    python generate_gradcam_stage3_on_pv.py --prefer-errors --samples-per-class 4
-"""
 
 import argparse
 import random
@@ -37,8 +23,6 @@ from src.models import create_model
 from src.utils.gradcam import GradCAM
 
 
-# ─── Short class name mapping ─────────────────────────────────────────────────
-
 SHORT = {
     'Tomato_Bacterial_spot':                       'Bacterial Spot',
     'Tomato_Early_blight':                         'Early Blight',
@@ -62,10 +46,7 @@ def short(name: str) -> str:
     return SHORT.get(name, name)
 
 
-# ─── Image helpers ────────────────────────────────────────────────────────────
-
 def denormalize(tensor: torch.Tensor) -> np.ndarray:
-    """Inverse ImageNet normalisation → HWC uint8 [0, 255]."""
     mean = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
     std  = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
     img  = (tensor.cpu().float() * std + mean).clamp(0, 1)
@@ -81,8 +62,6 @@ def make_overlay(original: np.ndarray, cam: np.ndarray,
     blend = heat.astype(np.float32) * alpha + original.astype(np.float32) * (1 - alpha)
     return np.clip(blend, 0, 255).astype(np.uint8)
 
-
-# ─── Inference ────────────────────────────────────────────────────────────────
 
 @torch.no_grad()
 def collect_test_records(loader: DataLoader, model: torch.nn.Module,
@@ -105,8 +84,6 @@ def collect_test_records(loader: DataLoader, model: torch.nn.Module,
     return records
 
 
-# ─── GradCAM ─────────────────────────────────────────────────────────────────
-
 def _cam_for_record(record: dict, gradcam: GradCAM, device: torch.device):
     img_t = record['image_tensor'].unsqueeze(0).to(device)
     with torch.enable_grad():
@@ -122,8 +99,6 @@ def compute_gradcams(selected: dict, gradcam: GradCAM,
             rec['cam']     = cam
             rec['overlay'] = overlay
 
-
-# ─── Plot 1: summary grid ─────────────────────────────────────────────────────
 
 def plot_summary_grid(selected: dict, class_names: list,
                       out_path: Path, samples_per_class: int) -> None:
@@ -170,8 +145,6 @@ def plot_summary_grid(selected: dict, class_names: list,
     plt.close()
     print(f'[OK] Summary grid: {out_path}')
 
-
-# ─── Plot 2: detailed per-class PDF ──────────────────────────────────────────
 
 def plot_detailed_pdf(selected: dict, class_names: list,
                       out_path: Path, samples_per_class: int) -> None:
@@ -221,8 +194,6 @@ def plot_detailed_pdf(selected: dict, class_names: list,
     print(f'[OK] Detailed PDF: {out_path}')
 
 
-# ─── Entry point ──────────────────────────────────────────────────────────────
-
 def main():
     parser = argparse.ArgumentParser(
         description='Grad-CAM: Stage3 model on PlantVillage (forgetting)')
@@ -253,13 +224,11 @@ def main():
     print(f'Device: {device}')
     print(f'Checkpoint: {args.checkpoint}')
 
-    # ── Label encoder ──────────────────────────────────────────────────────────
     label_encoder = UnifiedLabelEncoder()
     label_encoder.load(Path('checkpoints/stage1/label_encoder.json'))
     class_names = [label_encoder.idx_to_class[i]
                    for i in range(label_encoder.num_classes)]
 
-    # ── PlantVillage test split (seed=42, 70/15/15 — идентично Stage 1) ───────
     transform = create_transforms(image_size=224, is_training=False)
     full_ds   = TomatoDataset(
         root_dir=Path('src/data/raw/plantvillage'),
@@ -272,7 +241,6 @@ def main():
     loader = DataLoader(test_ds, batch_size=32, shuffle=False, num_workers=0)
     print(f'PlantVillage test: {len(test_ds)} изображений')
 
-    # ── Модель Stage 3 (NO ipex.optimize — несовместимо с GradCAM) ────────────
     model = create_model(
         num_classes=label_encoder.num_classes,
         pretrained=False,
@@ -283,7 +251,6 @@ def main():
     model.eval()
     print(f"Model loaded (epoch {ckpt['epoch']})")
 
-    # ── Inference ──────────────────────────────────────────────────────────────
     records   = collect_test_records(loader, model, device)
     n_correct = sum(r['correct'] for r in records)
     n_total   = len(records)
@@ -291,7 +258,6 @@ def main():
           f'{n_correct}/{n_total} = {n_correct/n_total*100:.2f}%')
     print(f'Ошибок (forgetting): {n_total - n_correct}')
 
-    # ── Выборка на класс ───────────────────────────────────────────────────────
     by_class = defaultdict(list)
     for r in records:
         by_class[r['true_idx']].append(r)
@@ -321,11 +287,9 @@ def main():
     print(f'GradCAM targets: {total_cams} images '
           f'({len(selected)} classes × up to {args.samples_per_class})')
 
-    # ── GradCAM ────────────────────────────────────────────────────────────────
     gradcam = GradCAM(model)
     compute_gradcams(selected, gradcam, device)
 
-    # ── Вывод ─────────────────────────────────────────────────────────────────
     plot_summary_grid(
         selected, class_names,
         out_dir / 'gradcam_grid.pdf',
