@@ -64,3 +64,18 @@ project_deliverables/
 
 # ── Случайные файлы ───────────────────────────────────────────────────────────
 src/instructions/
+
+# ── Черновики статей под double-blind review (не публиковать) ────────────────
+# Backup хранится на Yandex.Disk, не в git:
+# Research/tomato-ml-v2_paper_submissions_backup_2026-07-31/
+/paper/
+/reports/icdm-2026/
+
+# ── Устаревший scaffold, вытесненный отдельным репозиторием draftsmith ───────
+/draftsmith/
+
+# ── Сборочные/временные директории ───────────────────────────────────────────
+/.tmp/
+/tmp/
+/artifacts/
+/release/
