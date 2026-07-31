@@ -20,11 +20,13 @@ OUT_PNG = ROOT / 'reports' / 'plots' / 'r_matrix_heatmaps.png'
 OUT_PNG.parent.mkdir(parents=True, exist_ok=True)
 
 TASK_NAMES = ['PlantVillage', 'PlantDoc', 'Tomato\nVillage']
-METHODS = ['ewc', 'lwf', 'icarl']
+METHODS = ['ewc', 'lwf', 'icarl', 'ease', 'inflora']
 METHOD_LABELS = {
-    'ewc':   'EWC  (λ=0.4)',
-    'lwf':   'LwF  (α=0.5, T=2)',
-    'icarl': 'iCaRL  (buffer=500)',
+    'ewc':     'EWC  (λ=0.4)',
+    'lwf':     'LwF  (α=0.5, T=2)',
+    'icarl':   'iCaRL  (buffer=500)',
+    'ease':    'EASE-ConvNeXt  (bottleneck=64)',
+    'inflora': 'InfLoRA-ConvNeXt  (rank=8)',
 }
 
 
@@ -49,7 +51,7 @@ def plot():
         sys.exit(1)
 
     n = len(METHODS)
-    fig, axes = plt.subplots(1, n, figsize=(5.5 * n, 5.2))
+    fig, axes = plt.subplots(1, n, figsize=(5.2 * n, 5.2))
     fig.suptitle(
         'R-matrix: accuracy on task j after training task i\n'
         '(mean ± std, 5 runs)',

@@ -241,7 +241,8 @@ def plot_comparison(our_results, sota_results):
 
     # SOTA
     SOTA_COLORS = {'EWC': '#9B59B6', 'LWF': '#2ECC71', 'ICARL': '#E74C3C',
-                   'DER': '#F39C12', 'DERPP': '#1ABC9C'}
+                   'EASE': '#1ABC9C', 'INFLORA': '#F39C12',
+                   'DER': '#3498DB', 'DERPP': '#8E44AD'}
     for method, metrics in sota_results.items():
         means, stds = [], []
         for ds in DATASETS:

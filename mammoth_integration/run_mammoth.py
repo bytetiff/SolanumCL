@@ -1,12 +1,13 @@
 """
 Run SOTA Continual Learning methods on the tomato disease dataset.
 
-Supported methods: ewc, lwf, icarl
+Supported methods: ewc, lwf, icarl, ease
 
 Usage (from project root):
     python mammoth_integration/run_mammoth.py --method ewc   --seed 42
     python mammoth_integration/run_mammoth.py --method lwf   --seed 42
     python mammoth_integration/run_mammoth.py --method icarl --seed 42 --buffer-size 500
+    python mammoth_integration/run_mammoth.py --method ease  --seed 42 --ease-bottleneck 64
 
 Multiple runs:
     python mammoth_integration/run_mammoth.py --method ewc --runs 5
@@ -15,6 +16,7 @@ Multiple runs:
 # ── XPU patch FIRST ───────────────────────────────────────────────────────────
 import sys
 import os
+from pathlib import Path
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
@@ -46,8 +48,78 @@ import torch
 import torch.nn as nn
 import numpy as np
 
+from rich.console import Console
+from rich.table import Table
+from rich.panel import Panel
+from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn, MofNCompleteColumn
+from rich import box
+
+console = Console()
+
+
+def _acc_color(v: float) -> str:
+    return "green" if v > 70 else "yellow" if v > 50 else "red"
+
+
+def epoch_progress(tag: str, n_batches_total: int) -> Progress:
+    """Progress bar tracked at batch level for smooth real-time feedback."""
+    return Progress(
+        TextColumn("[cyan]{task.description}"),
+        BarColumn(),
+        MofNCompleteColumn(),
+        TimeElapsedColumn(),
+        console=console, transient=True,
+    )
+
+
+def print_eval(task_names, row):
+    tbl = Table(box=box.SIMPLE, show_header=False)
+    tbl.add_column("ds", style="dim")
+    tbl.add_column("acc", justify="right")
+    for name, v in zip(task_names, row):
+        tbl.add_row(name, f"[{_acc_color(v*100)}]{v*100:.2f}%[/]")
+    console.print(tbl)
+
+
+def print_run_result(run_id, task_names, R, avg_acc, bwt, elapsed):
+    T = len(R)
+    tbl = Table(title=f"Run {run_id}", box=box.ROUNDED)
+    tbl.add_column("Dataset")
+    tbl.add_column("Acc", justify="right")
+    for t, name in enumerate(task_names):
+        v = R[T-1][t] * 100
+        tbl.add_row(name, f"[{_acc_color(v)}]{v:.2f}%[/]")
+    tbl.add_row("[bold]Avg[/]", f"[bold]{avg_acc*100:.2f}%[/]")
+    tbl.add_row("BWT", f"[{'red' if bwt < 0 else 'green'}]{bwt*100:+.2f}%[/]")
+    tbl.add_row("Elapsed", f"{elapsed:.0f}s")
+    console.print(tbl)
+
+
+def print_summary(method, results, task_names):
+    tbl = Table(title=f"{method.upper()} - {len(results)} runs", box=box.ROUNDED)
+    tbl.add_column("Dataset")
+    tbl.add_column("Mean +/- Std", justify="right")
+    for name in task_names:
+        vals = [r['accuracy'][name] for r in results if name in r['accuracy']]
+        m, s = np.mean(vals), np.std(vals, ddof=1)
+        tbl.add_row(name, f"[{_acc_color(m)}]{m:.2f} +/- {s:.2f}%[/]")
+    bwts = [r['bwt'] for r in results]
+    tbl.add_row("BWT", f"{np.mean(bwts):+.2f} +/- {np.std(bwts, ddof=1):.2f}%")
+    console.print(Panel(tbl, border_style="green"))
+
 from seq_tomato import SequentialTomato
 from src.models.convnext_model import TomatoConvNeXt
+from ease_convnext import (TaskAdapterSet, register_adapter_hooks,
+                            remove_hooks, compute_prototypes, evaluate_ncm,
+                            evaluate_cil_ncm as ease_evaluate_cil)
+from inflora_convnext import (TaskLoRASet, SubspaceManager,
+                               register_lora_hooks,
+                               remove_hooks as lora_remove_hooks,
+                               apply_null_space_init, project_gradients,
+                               store_task_A,
+                               compute_prototypes as lora_compute_prototypes,
+                               evaluate_ncm as lora_evaluate_ncm,
+                               evaluate_cil_ncm as inflora_evaluate_cil)
 
 # ── Results dir ───────────────────────────────────────────────────────────────
 RESULTS_DIR = Path(_ROOT) / 'reports' / 'mammoth'
@@ -69,10 +141,10 @@ def load_stage1_weights(model: nn.Module, ckpt_path: str) -> nn.Module:
     state_dict = ckpt['model_state_dict']
     missing, unexpected = model.load_state_dict(state_dict, strict=True)
     if missing:
-        print(f"  [!] Missing keys: {missing}")
+        console.print(f"  [yellow]! Missing keys:[/] {missing}")
     if unexpected:
-        print(f"  [!] Unexpected keys: {unexpected}")
-    print(f"[OK] Stage 1 weights loaded: {ckpt_path}")
+        console.print(f"  [yellow]! Unexpected keys:[/] {unexpected}")
+    console.print(f"  [green]OK[/] Stage-1 weights loaded: [dim]{ckpt_path}[/]")
     return model
 
 
@@ -86,7 +158,7 @@ def evaluate_task(model, loader, device, task_classes=None):
     with torch.no_grad():
         for imgs, labels, _ in loader:
             imgs, labels = imgs.to(device), labels.to(device)
-            with torch.xpu.amp.autocast(enabled=(device == 'xpu'), dtype=DTYPE) \
+            with torch.amp.autocast('xpu', enabled=True, dtype=DTYPE) \
                     if device == 'xpu' else torch.no_grad():
                 logits = model(imgs)
 
@@ -137,56 +209,57 @@ def _run_ewc_builtin(model, dataset, args, device):
 
     # Optimizer in FP32 — autocast handles BF16 compute
     init_lr = get_task_hp(args, 0)[1]
-    optimizer = torch.optim.AdamW(model.parameters(), lr=init_lr, weight_decay=1e-4)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=init_lr, weight_decay=0.01)
 
     for task_id in range(dataset.N_TASKS):
         n_epochs, lr = get_task_hp(args, task_id)
-        print(f"\n  [EWC] Task {task_id}: {task_names[task_id]}  "
-              f"(epochs={n_epochs}, lr={lr:.0e})")
+        console.rule(f"Task {task_id}: {task_names[task_id]}  epochs={n_epochs}  lr={lr:.0e}")
         train_loader, _ = dataset.get_data_loaders()
 
         model.train()
         for pg in optimizer.param_groups:
             pg['lr'] = lr
 
-        for epoch in range(n_epochs):
-            model.train()
-            total_loss = correct = total = 0
+        n_batches = len(train_loader)
+        with epoch_progress("EWC", n_epochs * n_batches) as prog:
+            tid = prog.add_task(f"EWC  task {task_id}  epoch 0/{n_epochs}", total=n_epochs * n_batches)
+            for epoch in range(n_epochs):
+                model.train()
+                total_loss = correct = total = 0
 
-            for imgs, labels, _ in train_loader:
-                imgs, labels = imgs.to(device), labels.to(device)
-                optimizer.zero_grad()
+                for imgs, labels, _ in train_loader:
+                    imgs, labels = imgs.to(device), labels.to(device)
+                    optimizer.zero_grad()
 
-                if device == 'xpu':
-                    with torch.xpu.amp.autocast(enabled=True, dtype=DTYPE):
+                    if device == 'xpu':
+                        with torch.amp.autocast('xpu', enabled=True, dtype=DTYPE):
+                            logits = model(imgs)
+                            ce_loss = criterion(logits, labels)
+                    else:
                         logits = model(imgs)
                         ce_loss = criterion(logits, labels)
-                else:
-                    logits = model(imgs)
-                    ce_loss = criterion(logits, labels)
 
-                # EWC penalty
-                ewc_loss = torch.tensor(0.0, device=device)
-                for name, param in model.named_parameters():
-                    if name in fisher:
-                        ewc_loss += (fisher[name] * (param - optimal[name]) ** 2).sum()
+                    # EWC penalty
+                    ewc_loss = torch.tensor(0.0, device=device)
+                    for name, param in model.named_parameters():
+                        if name in fisher:
+                            ewc_loss += (fisher[name] * (param - optimal[name]) ** 2).sum()
 
-                loss = ce_loss + ewc_lambda / 2 * ewc_loss
-                loss.backward()
-                optimizer.step()
+                    loss = ce_loss + ewc_lambda / 2 * ewc_loss
+                    loss.backward()
+                    optimizer.step()
 
-                total_loss += loss.item()
-                preds = logits.argmax(dim=1)
-                correct += (preds == labels).sum().item()
-                total   += labels.size(0)
+                    total_loss += loss.item()
+                    preds = logits.argmax(dim=1)
+                    correct += (preds == labels).sum().item()
+                    total   += labels.size(0)
+                    prog.update(tid, advance=1)
 
-            acc = correct / total if total > 0 else 0
-            if (epoch + 1) % 5 == 0 or epoch == 0:
-                print(f"    epoch {epoch+1}/{n_epochs}  "
-                      f"loss={total_loss/len(train_loader):.3f}  train_acc={acc:.3f}")
+                acc = correct / total if total > 0 else 0
+                prog.update(tid, description=f"EWC  task {task_id}  epoch {epoch+1}/{n_epochs}  loss={total_loss/n_batches:.3f}  acc={acc:.1%}")
 
         # Compute Fisher information
-        print(f"  [EWC] Computing Fisher for Task {task_id}...")
+        console.print(f"  [dim]Computing Fisher for Task {task_id}...[/]")
         model.eval()
         new_fisher = {n: torch.zeros_like(p, device=device)
                       for n, p in model.named_parameters() if p.requires_grad}
@@ -195,7 +268,7 @@ def _run_ewc_builtin(model, dataset, args, device):
             imgs, labels = imgs.to(device), labels.to(device)
             optimizer.zero_grad()
             if device == 'xpu':
-                with torch.xpu.amp.autocast(enabled=True, dtype=DTYPE):
+                with torch.amp.autocast('xpu', enabled=True, dtype=DTYPE):
                     logits = model(imgs)
             else:
                 logits = model(imgs)
@@ -220,7 +293,7 @@ def _run_ewc_builtin(model, dataset, args, device):
             acc_t = evaluate_task(model, tl, device,
                                   task_classes=dataset.TASK_CLASSES[t])
             row.append(acc_t)
-            print(f"  [EWC] After Task {task_id}, Test Task {t} ({task_names[t]}): {acc_t:.4f}")
+        print_eval(task_names, row)
         R.append(row)
 
     return R
@@ -249,12 +322,11 @@ def _run_lwf_builtin(model, dataset, args, device):
     task_names = dataset.get_task_names()
 
     init_lr = get_task_hp(args, 0)[1]
-    optimizer = torch.optim.AdamW(model.parameters(), lr=init_lr, weight_decay=1e-4)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=init_lr, weight_decay=0.01)
 
     for task_id in range(dataset.N_TASKS):
         n_epochs, lr = get_task_hp(args, task_id)
-        print(f"\n  [LwF] Task {task_id}: {task_names[task_id]}  "
-              f"(epochs={n_epochs}, lr={lr:.0e})")
+        console.rule(f"Task {task_id}: {task_names[task_id]}  epochs={n_epochs}  lr={lr:.0e}")
         train_loader, _ = dataset.get_data_loaders()
 
         model.train()
@@ -266,47 +338,49 @@ def _run_lwf_builtin(model, dataset, args, device):
             for p in old_model.parameters():
                 p.requires_grad_(False)
 
-        for epoch in range(n_epochs):
-            model.train()
-            total_loss = correct = total = 0
+        n_batches = len(train_loader)
+        with epoch_progress("LwF", n_epochs * n_batches) as prog:
+            tid = prog.add_task(f"LwF  task {task_id}  epoch 0/{n_epochs}", total=n_epochs * n_batches)
+            for epoch in range(n_epochs):
+                model.train()
+                total_loss = correct = total = 0
 
-            for imgs, labels, _ in train_loader:
-                imgs, labels = imgs.to(device), labels.to(device)
-                optimizer.zero_grad()
+                for imgs, labels, _ in train_loader:
+                    imgs, labels = imgs.to(device), labels.to(device)
+                    optimizer.zero_grad()
 
-                if device == 'xpu':
-                    with torch.xpu.amp.autocast(enabled=True, dtype=DTYPE):
+                    if device == 'xpu':
+                        with torch.amp.autocast('xpu', enabled=True, dtype=DTYPE):
+                            logits = model(imgs)
+                            ce_loss = criterion(logits, labels)
+                    else:
                         logits = model(imgs)
                         ce_loss = criterion(logits, labels)
-                else:
-                    logits = model(imgs)
-                    ce_loss = criterion(logits, labels)
 
-                kd_loss = torch.tensor(0.0, device=device)
-                if old_model is not None and task_id > 0:
-                    with torch.no_grad():
-                        if device == 'xpu':
-                            with torch.xpu.amp.autocast(enabled=True, dtype=DTYPE):
+                    kd_loss = torch.tensor(0.0, device=device)
+                    if old_model is not None and task_id > 0:
+                        with torch.no_grad():
+                            if device == 'xpu':
+                                with torch.amp.autocast('xpu', enabled=True, dtype=DTYPE):
+                                    old_logits = old_model(imgs)
+                            else:
                                 old_logits = old_model(imgs)
-                        else:
-                            old_logits = old_model(imgs)
-                    old_soft = torch.log_softmax(old_logits / temperature, dim=1)
-                    new_soft = torch.softmax(logits / temperature, dim=1)
-                    kd_loss = kd_criterion(old_soft, new_soft) * (temperature ** 2)
+                        old_soft = torch.log_softmax(old_logits / temperature, dim=1)
+                        new_soft = torch.softmax(logits / temperature, dim=1)
+                        kd_loss = kd_criterion(old_soft, new_soft) * (temperature ** 2)
 
-                loss = ce_loss + alpha * kd_loss
-                loss.backward()
-                optimizer.step()
+                    loss = ce_loss + alpha * kd_loss
+                    loss.backward()
+                    optimizer.step()
 
-                total_loss += loss.item()
-                preds = logits.argmax(dim=1)
-                correct += (preds == labels).sum().item()
-                total   += labels.size(0)
+                    total_loss += loss.item()
+                    preds = logits.argmax(dim=1)
+                    correct += (preds == labels).sum().item()
+                    total   += labels.size(0)
+                    prog.update(tid, advance=1)
 
-            acc = correct / total if total > 0 else 0
-            if (epoch + 1) % 5 == 0 or epoch == 0:
-                print(f"    epoch {epoch+1}/{n_epochs}  "
-                      f"loss={total_loss/len(train_loader):.3f}  train_acc={acc:.3f}")
+                acc = correct / total if total > 0 else 0
+                prog.update(tid, description=f"LwF  task {task_id}  epoch {epoch+1}/{n_epochs}  loss={total_loss/n_batches:.3f}  acc={acc:.1%}")
 
         import copy
         old_model = copy.deepcopy(model)
@@ -316,7 +390,7 @@ def _run_lwf_builtin(model, dataset, args, device):
             acc_t = evaluate_task(model, tl, device,
                                   task_classes=dataset.TASK_CLASSES[t])
             row.append(acc_t)
-            print(f"  [LwF] After Task {task_id}, Test Task {t} ({task_names[t]}): {acc_t:.4f}")
+        print_eval(task_names, row)
         R.append(row)
 
     return R
@@ -340,12 +414,11 @@ def _run_icarl_builtin(model, dataset, args, device):
     task_names = dataset.get_task_names()
 
     init_lr = get_task_hp(args, 0)[1]
-    optimizer = torch.optim.AdamW(model.parameters(), lr=init_lr, weight_decay=1e-4)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=init_lr, weight_decay=0.01)
 
     for task_id in range(dataset.N_TASKS):
         n_epochs, lr = get_task_hp(args, task_id)
-        print(f"\n  [iCaRL] Task {task_id}: {task_names[task_id]}  "
-              f"(epochs={n_epochs}, lr={lr:.0e}, buffer={buffer_size})")
+        console.rule(f"Task {task_id}: {task_names[task_id]}  epochs={n_epochs}  lr={lr:.0e}  buffer={buffer_size}")
         train_loader, _ = dataset.get_data_loaders()
 
         model.train()
@@ -357,57 +430,59 @@ def _run_icarl_builtin(model, dataset, args, device):
             for p in old_model.parameters():
                 p.requires_grad_(False)
 
-        for epoch in range(n_epochs):
-            model.train()
-            total_loss = correct = total = 0
+        n_batches = len(train_loader)
+        with epoch_progress("iCaRL", n_epochs * n_batches) as prog:
+            tid = prog.add_task(f"iCaRL  task {task_id}  epoch 0/{n_epochs}", total=n_epochs * n_batches)
+            for epoch in range(n_epochs):
+                model.train()
+                total_loss = correct = total = 0
 
-            for imgs, labels, _ in train_loader:
-                imgs, labels = imgs.to(device), labels.to(device)
+                for imgs, labels, _ in train_loader:
+                    imgs, labels = imgs.to(device), labels.to(device)
 
-                if exemplars:
-                    ex_imgs, ex_labels = _sample_exemplars(exemplars, min(32, len(imgs)), device)
-                    imgs   = torch.cat([imgs, ex_imgs])
-                    labels = torch.cat([labels, ex_labels])
+                    if exemplars:
+                        ex_imgs, ex_labels = _sample_exemplars(exemplars, min(32, len(imgs)), device)
+                        imgs   = torch.cat([imgs, ex_imgs])
+                        labels = torch.cat([labels, ex_labels])
 
-                optimizer.zero_grad()
+                    optimizer.zero_grad()
 
-                if device == 'xpu':
-                    with torch.xpu.amp.autocast(enabled=True, dtype=DTYPE):
+                    if device == 'xpu':
+                        with torch.amp.autocast('xpu', enabled=True, dtype=DTYPE):
+                            logits = model(imgs)
+                    else:
                         logits = model(imgs)
-                else:
-                    logits = model(imgs)
 
-                targets = torch.zeros_like(logits).scatter_(
-                    1, labels.unsqueeze(1), 1.0)
+                    targets = torch.zeros_like(logits).scatter_(
+                        1, labels.unsqueeze(1), 1.0)
 
-                if old_model is not None:
-                    with torch.no_grad():
-                        if device == 'xpu':
-                            with torch.xpu.amp.autocast(enabled=True, dtype=DTYPE):
+                    if old_model is not None:
+                        with torch.no_grad():
+                            if device == 'xpu':
+                                with torch.amp.autocast('xpu', enabled=True, dtype=DTYPE):
+                                    old_logits = old_model(imgs)
+                            else:
                                 old_logits = old_model(imgs)
-                        else:
-                            old_logits = old_model(imgs)
-                    old_classes = list(set(
-                        c for t in range(task_id) for c in dataset.TASK_CLASSES[t]))
-                    if old_classes:
-                        targets[:, old_classes] = torch.sigmoid(
-                            old_logits[:, old_classes] / temperature)
+                        old_classes = list(set(
+                            c for t in range(task_id) for c in dataset.TASK_CLASSES[t]))
+                        if old_classes:
+                            targets[:, old_classes] = torch.sigmoid(
+                                old_logits[:, old_classes] / temperature)
 
-                loss = criterion(logits, targets)
-                loss.backward()
-                optimizer.step()
+                    loss = criterion(logits, targets)
+                    loss.backward()
+                    optimizer.step()
 
-                preds = logits.argmax(dim=1)
-                correct += (preds == labels[:len(preds)]).sum().item()
-                total   += labels[:len(preds)].size(0)
-                total_loss += loss.item()
+                    preds = logits.argmax(dim=1)
+                    correct += (preds == labels[:len(preds)]).sum().item()
+                    total   += labels[:len(preds)].size(0)
+                    total_loss += loss.item()
+                    prog.update(tid, advance=1)
 
-            acc = correct / total if total > 0 else 0
-            if (epoch + 1) % 5 == 0 or epoch == 0:
-                print(f"    epoch {epoch+1}/{n_epochs}  "
-                      f"loss={total_loss/len(train_loader):.3f}  train_acc={acc:.3f}")
+                acc = correct / total if total > 0 else 0
+                prog.update(tid, description=f"iCaRL  task {task_id}  epoch {epoch+1}/{n_epochs}  loss={total_loss/n_batches:.3f}  acc={acc:.1%}")
 
-        print(f"  [iCaRL] Updating exemplars (buffer={buffer_size})...")
+        console.print(f"  [dim]Updating exemplars (buffer={buffer_size})...[/]")
         _update_exemplars_herding(model, train_loader, exemplars,
                                   buffer_size, device, dataset.N_CLASSES)
 
@@ -418,7 +493,267 @@ def _run_icarl_builtin(model, dataset, args, device):
             acc_t = evaluate_task(model, tl, device,
                                   task_classes=dataset.TASK_CLASSES[t])
             row.append(acc_t)
-            print(f"  [iCaRL] After Task {task_id}, Test Task {t} ({task_names[t]}): {acc_t:.4f}")
+        print_eval(task_names, row)
+        R.append(row)
+
+    return R
+
+
+def _run_ease_builtin(model, dataset, args, device):
+    """
+    EASE adapted for ConvNeXt-Tiny (Task-IL).
+
+    Original EASE (CVPR 2024) tested only on ViT — this is the first
+    ConvNeXt adaptation in an agri-tech scenario.
+
+    Per task:
+      1. Freeze backbone (all params)
+      2. Create task-specific adapters for stages 2 & 3 (or --ease-stages)
+      3. Train: backbone in eval(), only adapter params update
+      4. Compute per-class prototypes via pooler_output → L2-normalise
+      5. Evaluate via NCM (nearest class mean, cosine similarity) + task oracle
+    """
+    ADAPT_STAGES  = tuple(int(s) for s in getattr(args, 'ease_stages', '2,3').split(','))
+    BOTTLENECK    = getattr(args, 'ease_bottleneck', 64)
+
+    model = model.to(device)
+
+    # Freeze entire backbone (backbone + classifier head)
+    for p in model.parameters():
+        p.requires_grad_(False)
+
+    test_loaders = dataset.get_test_loaders()
+    task_names   = dataset.get_task_names()
+    dataset._current_task = 0
+
+    task_adapter_sets = []   # adapter_set per task (kept for evaluation)
+    task_prototypes   = []   # {class_id → Tensor} per task
+
+    R = []
+
+    for task_id in range(dataset.N_TASKS):
+        n_epochs, lr = get_task_hp(args, task_id)
+        train_loader, _ = dataset.get_data_loaders()
+        task_classes = dataset.TASK_CLASSES[task_id]
+
+        console.rule(f"Task {task_id}: {task_names[task_id]}  epochs={n_epochs}  lr={lr:.0e}  stages={ADAPT_STAGES}  bottleneck={BOTTLENECK}")
+
+        # Create fresh adapter set for this task
+        adapter_set = TaskAdapterSet(ADAPT_STAGES, BOTTLENECK).to(device)
+        n_params = adapter_set.n_params()
+        console.print(f"  [dim]Adapter params: {n_params:,} (backbone frozen)[/]")
+
+        optimizer = torch.optim.AdamW(
+            adapter_set.parameters(), lr=lr, weight_decay=0.01)
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=max(n_epochs, 1), eta_min=1e-6)
+        criterion = nn.CrossEntropyLoss()
+
+        # Training — backbone always in eval(), adapters in train()
+        hooks = register_adapter_hooks(model, adapter_set, ADAPT_STAGES)
+
+        n_batches = len(train_loader)
+        with epoch_progress("EASE", n_epochs * n_batches) as prog:
+            tid = prog.add_task(f"EASE  task {task_id}  epoch 0/{n_epochs}", total=n_epochs * n_batches)
+            for epoch in range(n_epochs):
+                model.eval()
+                adapter_set.train()
+                total_loss = correct = total = 0
+
+                for imgs, labels, _ in train_loader:
+                    imgs, labels = imgs.to(device), labels.to(device)
+                    optimizer.zero_grad()
+
+                    if device == 'xpu':
+                        with torch.amp.autocast('xpu', enabled=True, dtype=DTYPE):
+                            logits = model(imgs)      # hooks inject adapter outputs
+                            loss   = criterion(logits, labels)
+                    else:
+                        logits = model(imgs)
+                        loss   = criterion(logits, labels)
+
+                    loss.backward()
+                    optimizer.step()
+
+                    total_loss += loss.item()
+                    preds = logits.argmax(dim=1)
+                    correct += (preds == labels).sum().item()
+                    total   += labels.size(0)
+                    prog.update(tid, advance=1)
+
+                scheduler.step()
+                acc = correct / total if total > 0 else 0
+                prog.update(tid, description=f"EASE  task {task_id}  epoch {epoch+1}/{n_epochs}  loss={total_loss/n_batches:.3f}  acc={acc:.1%}")
+
+        remove_hooks(hooks)
+
+        # Compute class prototypes (hooks re-registered internally)
+        console.print(f"  [dim]Computing prototypes for task {task_id} ({len(task_classes)} classes)...[/]")
+        protos = compute_prototypes(model, adapter_set, ADAPT_STAGES,
+                                    train_loader, task_classes, device, DTYPE)
+        console.print(f"  [dim]Prototypes: {len(protos)} classes, norms ~{torch.stack(list(protos.values())).norm(dim=1).mean():.3f}[/]")
+
+        task_adapter_sets.append(adapter_set)
+        task_prototypes.append(protos)
+
+        # Evaluate all tasks seen so far (Class-IL: no task oracle)
+        row = []
+        for t, tl in enumerate(test_loaders):
+            if t <= task_id:
+                acc_t = ease_evaluate_cil(
+                    model, tl,
+                    task_adapter_sets[:task_id + 1],
+                    task_prototypes[:task_id + 1],
+                    ADAPT_STAGES, device, DTYPE)
+            else:
+                acc_t = 0.0
+            row.append(acc_t)
+        print_eval(task_names, row)
+        R.append(row)
+
+        # ── Сохранение чекпоинта ─────────────────────────────────────────
+        run_id   = getattr(args, 'run_id', 0)
+        ckpt_dir = Path(_ROOT) / 'checkpoints' / 'cil' / 'ease' / f'run_{run_id:02d}'
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        torch.save({
+            'adapter_state_dict': adapter_set.state_dict(),
+            'prototypes':         {k: v.cpu() for k, v in protos.items()},
+            'task_id':            task_id,
+            'task_name':          task_names[task_id],
+        }, ckpt_dir / f'task{task_id}_{task_names[task_id].lower()}.pth')
+        console.print(f"  [dim]Saved task {task_id} adapter + prototypes[/]")
+
+    # Сохраняем backbone (frozen — одинаков для всех задач)
+    run_id   = getattr(args, 'run_id', 0)
+    ckpt_dir = Path(_ROOT) / 'checkpoints' / 'cil' / 'ease' / f'run_{run_id:02d}'
+    torch.save(model.state_dict(), ckpt_dir / 'backbone.pth')
+    console.print(f"  [dim]Saved backbone → {ckpt_dir / 'backbone.pth'}[/]")
+
+    return R
+
+
+def _run_inflora_builtin(model, dataset, args, device):
+    """
+    InfLoRA adapted for ConvNeXt-Tiny (Task-IL).
+
+    Original InfLoRA (CVPR 2024) tested only on ViT — this is the first
+    ConvNeXt adaptation in an agri-tech scenario.
+
+    Per task:
+      1. Freeze backbone (all params)
+      2. Create task-specific LoRA adapters (pwconv1 + pwconv2, stages 2 & 3)
+      3. task>0: initialise A matrices in null space of previous task A subspaces
+      4. Train: backbone eval(), only LoRA params update;
+                after each backward project grad_A to null space
+      5. Store A matrices for future null-space computation
+      6. Compute class prototypes (NCM), evaluate with task oracle
+    """
+    ADAPT_STAGES = tuple(int(s) for s in
+                         getattr(args, 'inflora_stages', '2,3').split(','))
+    RANK         = getattr(args, 'inflora_rank', 8)
+
+    model = model.to(device)
+
+    # Freeze entire backbone
+    for p in model.parameters():
+        p.requires_grad_(False)
+
+    subspace_mgr = SubspaceManager()
+
+    test_loaders = dataset.get_test_loaders()
+    task_names   = dataset.get_task_names()
+    dataset._current_task = 0
+
+    task_lora_sets  = []
+    task_prototypes = []
+    R = []
+
+    for task_id in range(dataset.N_TASKS):
+        n_epochs, lr = get_task_hp(args, task_id)
+        train_loader, _ = dataset.get_data_loaders()
+        task_classes = dataset.TASK_CLASSES[task_id]
+
+        console.rule(f"Task {task_id}: {task_names[task_id]}  epochs={n_epochs}  lr={lr:.0e}  rank={RANK}  stages={ADAPT_STAGES}")
+
+        lora_set = TaskLoRASet(ADAPT_STAGES, RANK).to(device)
+
+        # Orthogonal init: project A to null space of all previous task A's
+        if task_id > 0:
+            apply_null_space_init(lora_set, subspace_mgr)
+
+        console.print(f"  [dim]LoRA params: {lora_set.n_params():,} (backbone frozen)[/]")
+
+        optimizer = torch.optim.AdamW(
+            lora_set.parameters(), lr=lr, weight_decay=0.01)
+        criterion = nn.CrossEntropyLoss()
+
+        hooks = register_lora_hooks(model, lora_set, ADAPT_STAGES)
+
+        n_batches = len(train_loader)
+        with epoch_progress("InfLoRA", n_epochs * n_batches) as prog:
+            tid = prog.add_task(f"InfLoRA  task {task_id}  epoch 0/{n_epochs}", total=n_epochs * n_batches)
+            for epoch in range(n_epochs):
+                model.eval()
+                lora_set.train()
+                total_loss = correct = total = 0
+
+                for imgs, labels, _ in train_loader:
+                    imgs, labels = imgs.to(device), labels.to(device)
+                    optimizer.zero_grad()
+
+                    if device == 'xpu':
+                        with torch.amp.autocast('xpu', enabled=True, dtype=DTYPE):
+                            logits = model(imgs)
+                            loss   = criterion(logits, labels)
+                    else:
+                        logits = model(imgs)
+                        loss   = criterion(logits, labels)
+
+                    loss.backward()
+
+                    # Gradient projection: keep A orthogonal to past subspaces
+                    if task_id > 0:
+                        project_gradients(lora_set, subspace_mgr)
+
+                    optimizer.step()
+
+                    total_loss += loss.item()
+                    preds = logits.argmax(dim=1)
+                    correct += (preds == labels).sum().item()
+                    total   += labels.size(0)
+                    prog.update(tid, advance=1)
+
+                acc = correct / total if total > 0 else 0
+                prog.update(tid, description=f"InfLoRA  task {task_id}  epoch {epoch+1}/{n_epochs}  loss={total_loss/n_batches:.3f}  acc={acc:.1%}")
+
+        lora_remove_hooks(hooks)
+
+        # Store A matrices for next task's null-space computation
+        store_task_A(lora_set, subspace_mgr)
+
+        # Compute class prototypes
+        console.print(f"  [dim]Computing prototypes ({len(task_classes)} classes)...[/]")
+        protos = lora_compute_prototypes(model, lora_set, ADAPT_STAGES,
+                                         train_loader, task_classes,
+                                         device, DTYPE)
+        console.print(f"  [dim]Prototypes: {len(protos)} classes, norms ~{torch.stack(list(protos.values())).norm(dim=1).mean():.3f}[/]")
+
+        task_lora_sets.append(lora_set)
+        task_prototypes.append(protos)
+
+        # Evaluate all tasks seen so far (Class-IL: no task oracle)
+        row = []
+        for t, tl in enumerate(test_loaders):
+            if t <= task_id:
+                acc_t = inflora_evaluate_cil(
+                    model, tl,
+                    task_lora_sets[:task_id + 1],
+                    task_prototypes[:task_id + 1],
+                    ADAPT_STAGES, device, DTYPE)
+            else:
+                acc_t = 0.0
+            row.append(acc_t)
+        print_eval(task_names, row)
         R.append(row)
 
     return R
@@ -489,12 +824,14 @@ def _update_exemplars_herding(model, train_loader, exemplars,
 # Main
 # ══════════════════════════════════════════════════════════════════════════════
 METHODS = {
-    'ewc':   _run_ewc_builtin,
-    'lwf':   _run_lwf_builtin,
-    'icarl': _run_icarl_builtin,
+    'ewc':    _run_ewc_builtin,
+    'lwf':    _run_lwf_builtin,
+    'icarl':  _run_icarl_builtin,
+    'ease':   _run_ease_builtin,
+    'inflora': _run_inflora_builtin,
 }
 
-SEEDS = [42, 123, 456, 789, 1000]
+SEEDS = [42, 123, 456, 789, 1000, 2024, 3141, 9999, 7777, 314]
 
 
 def parse_args():
@@ -512,15 +849,15 @@ Examples:
                    choices=list(METHODS), help='CL method')
     p.add_argument('--runs',          type=int,   default=1)
     p.add_argument('--seed',          type=int,   default=42)
-    p.add_argument('--batch-size',    type=int,   default=32,
+    p.add_argument('--batch-size',    type=int,   default=64,
                    dest='batch_size')
 
     p.add_argument('--epochs-per-task',
                    default='50,30,10', dest='epochs_per_task',
                    help='Epochs per task, comma-separated (default: 50,30,10)')
     p.add_argument('--lr-per-task',
-                   default='3e-4,1e-4,5e-5', dest='lr_per_task',
-                   help='LR per task, comma-separated (default: 3e-4,1e-4,5e-5)')
+                   default='3e-4,3e-4,3e-4', dest='lr_per_task',
+                   help='LR per task, comma-separated (default: 3e-4,3e-4,3e-4)')
 
     p.add_argument('--n-epochs',      type=int,   default=None, dest='n_epochs',
                    help='(deprecated) Single epoch count. Use --epochs-per-task')
@@ -531,6 +868,20 @@ Examples:
     p.add_argument('--lwf-alpha',     type=float, default=0.5,  dest='lwf_alpha')
     p.add_argument('--lwf-temperature', type=float, default=2.0, dest='lwf_temperature')
     p.add_argument('--buffer-size',   type=int,   default=500,  dest='buffer_size')
+    # EASE
+    p.add_argument('--ease-bottleneck', type=int, default=64,
+                   dest='ease_bottleneck',
+                   help='Bottleneck dim for EASE adapters (default: 64)')
+    p.add_argument('--ease-stages',   type=str, default='2,3',
+                   dest='ease_stages',
+                   help='ConvNeXt stages to adapt, comma-separated (default: 2,3)')
+    # InfLoRA
+    p.add_argument('--inflora-rank',   type=int, default=8,
+                   dest='inflora_rank',
+                   help='LoRA rank for InfLoRA (default: 8)')
+    p.add_argument('--inflora-stages', type=str, default='2,3',
+                   dest='inflora_stages',
+                   help='ConvNeXt stages to adapt, comma-separated (default: 2,3)')
 
     p.add_argument('--stage1-ckpt',   type=str,   default=None, dest='stage1_ckpt',
                    help='Path to Stage 1 checkpoint for warm-start (Variant A)')
@@ -559,22 +910,33 @@ def get_task_hp(args, task_id: int):
 
 
 def run_one(args, seed: int, run_id: int) -> dict:
+    import io, contextlib
     torch.manual_seed(seed)
     np.random.seed(seed)
 
-    dataset = SequentialTomato(args)
-    model   = build_model(n_classes=dataset.N_CLASSES,
-                          pretrained=(not bool(args.stage1_ckpt)))
+    with console.status("[dim]Loading datasets...[/]", spinner="dots"):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            dataset = SequentialTomato(args)
+            model   = build_model(n_classes=dataset.N_CLASSES,
+                                  pretrained=(not bool(args.stage1_ckpt)))
 
     if args.stage1_ckpt:
         model = load_stage1_weights(model, args.stage1_ckpt)
 
-    print(f"\n{'='*60}")
-    print(f"  Method: {args.method.upper()}  |  Seed: {seed}  |  Device: {DEVICE}")
-    print(f"  Epochs per task: {args.epochs_list}  |  LR per task: {args.lr_list}")
-    print(f"  Batch size: {args.batch_size}")
-    print(f"{'='*60}")
+    task_names = dataset.get_task_names()
+    console.print(
+        f"  [dim]Tasks: {' → '.join(task_names)}  |  "
+        f"Classes: {dataset.N_CLASSES}  |  Device: {DEVICE}[/]"
+    )
 
+    console.print(Panel(
+        f"[bold]{args.method.upper()}[/]  seed=[cyan]{seed}[/]  device=[cyan]{DEVICE}[/]\n"
+        f"epochs={args.epochs_list}  lr={args.lr_list}  batch={args.batch_size}",
+        title=f"Run {run_id}", border_style="blue",
+    ))
+
+    args.run_id = run_id
     t0 = time.time()
     R  = METHODS[args.method](model, dataset, args, DEVICE)
     elapsed = time.time() - t0
@@ -586,7 +948,6 @@ def run_one(args, seed: int, run_id: int) -> dict:
     bwt, forgetting = compute_cl_metrics(R)
     avg_f = sum(forgetting.values()) / len(forgetting) if forgetting else 0.0
 
-    task_names = dataset.get_task_names()
     result = {
         'run_id':    run_id,
         'seed':      seed,
@@ -601,13 +962,7 @@ def run_one(args, seed: int, run_id: int) -> dict:
         'R_matrix':  [[round(v * 100, 3) for v in row] for row in R],
     }
 
-    print(f"\n{'─'*50}")
-    print(f"  Results (run {run_id}):")
-    for t, name in enumerate(task_names):
-        print(f"    {name}: {R[T-1][t]*100:.2f}%")
-    print(f"  Avg Acc: {avg_acc*100:.2f}%  |  BWT: {bwt*100:.2f}%  "
-          f"|  Avg F: {avg_f*100:.2f}%")
-    print(f"  Elapsed: {elapsed:.0f}s")
+    print_run_result(run_id, task_names, R, avg_acc, bwt, elapsed)
 
     return result
 
@@ -622,21 +977,12 @@ def main():
             res = run_one(args, seed, i)
             all_results.append(res)
         except Exception as e:
-            print(f"\n[ERROR] Run {i} failed: {e}")
-            traceback.print_exc()
+            console.print(f"\n[bold red]ERROR[/] Run {i} failed: {e}")
+            console.print_exception()
 
     if len(all_results) > 1:
         task_names = ['PlantVillage', 'PlantDoc', 'TomatoVillage']
-        print(f"\n{'='*60}")
-        print(f"  SUMMARY: {args.method.upper()} ({len(all_results)} runs)")
-        print(f"{'='*60}")
-        for name in task_names:
-            vals = [r['accuracy'][name] for r in all_results if name in r['accuracy']]
-            if vals:
-                m, s = np.mean(vals), np.std(vals, ddof=1)
-                print(f"  {name}: {m:.2f}% +/- {s:.2f}%")
-        bwts = [r['bwt'] for r in all_results]
-        print(f"  BWT: {np.mean(bwts):.2f}% +/- {np.std(bwts, ddof=1):.2f}%")
+        print_summary(args.method, all_results, task_names)
 
     out_path = RESULTS_DIR / f"{args.method}_results.json"
     with open(out_path, 'w', encoding='utf-8') as f:

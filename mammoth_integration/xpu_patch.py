@@ -108,7 +108,7 @@ if _XPU_AVAILABLE:
     class _XPUAutocast:
         """Заменяет torch.cuda.amp.autocast на XPU-версию с BF16."""
         def __init__(self, enabled=True, dtype=torch.bfloat16, **kwargs):
-            self._ctx = torch.xpu.amp.autocast(enabled=enabled, dtype=dtype)
+            self._ctx = torch.amp.autocast('xpu', enabled=enabled, dtype=dtype)
 
         def __enter__(self):
             return self._ctx.__enter__()

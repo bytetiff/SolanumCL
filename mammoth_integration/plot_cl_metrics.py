@@ -14,15 +14,22 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
 
 ROOT = Path(__file__).resolve().parent.parent
 MAMMOTH_DIR = ROOT / 'reports' / 'mammoth'
 OUT_PNG = ROOT / 'reports' / 'plots' / 'cl_metrics.png'
 OUT_PNG.parent.mkdir(parents=True, exist_ok=True)
 
-METHODS      = ['seq', 'ewc', 'lwf', 'icarl']
-METHOD_LABELS = {'seq': 'Naive FT\n(Sequential)', 'ewc': 'EWC', 'lwf': 'LwF', 'icarl': 'iCaRL'}
-COLORS        = {'seq': '#E07B54', 'ewc': '#9B59B6', 'lwf': '#27AE60', 'icarl': '#E74C3C'}
+METHODS      = ['seq', 'ewc', 'lwf', 'icarl', 'ease', 'inflora']
+METHOD_LABELS = {'seq': 'Naive FT\n(Sequential)', 'ewc': 'EWC', 'lwf': 'LwF',
+                 'icarl': 'iCaRL', 'ease': 'EASE\n(ConvNeXt)',
+                 'inflora': 'InfLoRA\n(ConvNeXt)'}
+COLORS        = {'seq': '#E07B54', 'ewc': '#9B59B6', 'lwf': '#27AE60',
+                 'icarl': '#E74C3C', 'ease': '#1ABC9C', 'inflora': '#F39C12'}
 
 # Sequential baseline from aggregate_metrics.txt (10 runs, mean ± std)
 # Individual run data not stored — represented as mean ± std reference
@@ -35,22 +42,20 @@ SEQ_STATS = {
 }
 
 
-def load(method: str):
+def _fmt_mean_std(mean: float, std: float) -> str:
+    """Форматирует 'mean±std' для вывода в консоль."""
+    return f'{mean:+.2f}±{std:.2f}'
+
+
+def load(method: str) -> list:
     path = MAMMOTH_DIR / f'{method}_results.json'
+    if not path.exists():
+        raise FileNotFoundError(f'Results not found: {path}')
     with open(path, encoding='utf-8') as f:
         return json.load(f)
 
 
 def plot():
-    try:
-        import matplotlib
-        matplotlib.use('Agg')
-        import matplotlib.pyplot as plt
-        import matplotlib.patches as mpatches
-    except ImportError:
-        print('[ERROR] matplotlib not found')
-        sys.exit(1)
-
     all_data = {m: load(m) for m in METHODS if m != 'seq'}
 
     plt.rcParams.update({
@@ -89,8 +94,13 @@ def plot():
             ax.bar(xi, m, width=0.45, color=color, alpha=0.30, zorder=2)
             ax.errorbar(xi, m, yerr=s, fmt='none', color=color,
                         capsize=6, linewidth=2, zorder=5)
-            ax.text(xi, m - s - 1.8, f'{m:.2f}%', ha='center',
-                    fontsize=9, color=color, fontweight='bold')
+            if m == 0.0:
+                # Zero BWT — label above the zero line so it's visible
+                ax.text(xi, 0.6, '0.00%', ha='center',
+                        fontsize=9, color=color, fontweight='bold')
+            else:
+                ax.text(xi, m - s - 1.8, f'{m:.2f}%', ha='center',
+                        fontsize=9, color=color, fontweight='bold')
 
     ax.axhline(0, color='#555555', linewidth=1, linestyle='--', alpha=0.6)
     ax.set_xticks(x_pos)
@@ -127,6 +137,9 @@ def plot():
                    hatch=hatch, edgecolor='white', label=None)
             ax.errorbar(xi + offset, m, yerr=s, fmt='none',
                         color=color, capsize=4, linewidth=1.5)
+            if m == 0.0:
+                ax.text(xi + offset, 0.4, '0', ha='center',
+                        fontsize=8, color=color, fontweight='bold')
 
     ax.set_xticks(x_pos2)
     ax.set_xticklabels([METHOD_LABELS[m] for m in METHODS], fontsize=9)
@@ -214,14 +227,12 @@ def plot():
           f"{'Avg Acc':>12}  {'Time (min)':>12}")
     print('─' * 82)
 
-    def ms(mean, std): return f'{mean:+.2f}±{std:.2f}'
-
     # Sequential baseline
     print(f"{'Naive FT (Sequential)':<22}  "
-          f"{ms(SEQ_STATS['bwt']['mean'],     SEQ_STATS['bwt']['std']):>12}  "
-          f"{ms(SEQ_STATS['f_pv']['mean'],    SEQ_STATS['f_pv']['std']):>12}  "
-          f"{ms(SEQ_STATS['f_pd']['mean'],    SEQ_STATS['f_pd']['std']):>12}  "
-          f"{ms(SEQ_STATS['avg_acc']['mean'], SEQ_STATS['avg_acc']['std']):>12}  "
+          f"{_fmt_mean_std(SEQ_STATS['bwt']['mean'],     SEQ_STATS['bwt']['std']):>12}  "
+          f"{_fmt_mean_std(SEQ_STATS['f_pv']['mean'],    SEQ_STATS['f_pv']['std']):>12}  "
+          f"{_fmt_mean_std(SEQ_STATS['f_pd']['mean'],    SEQ_STATS['f_pd']['std']):>12}  "
+          f"{_fmt_mean_std(SEQ_STATS['avg_acc']['mean'], SEQ_STATS['avg_acc']['std']):>12}  "
           f"{'n/a':>10}")
 
     for method in [m for m in METHODS if m != 'seq']:
@@ -232,10 +243,10 @@ def plot():
         accs  = [r['avg_acc']  for r in runs]
         times = [r['elapsed_s'] / 60 for r in runs]
         print(f"{METHOD_LABELS[method]:<22}  "
-              f"{ms(np.mean(bwts), np.std(bwts, ddof=1)):>12}  "
-              f"{ms(np.mean(fpv),  np.std(fpv,  ddof=1)):>12}  "
-              f"{ms(np.mean(fpd),  np.std(fpd,  ddof=1)):>12}  "
-              f"{ms(np.mean(accs), np.std(accs, ddof=1)):>12}  "
+              f"{_fmt_mean_std(np.mean(bwts), np.std(bwts, ddof=1)):>12}  "
+              f"{_fmt_mean_std(np.mean(fpv),  np.std(fpv,  ddof=1)):>12}  "
+              f"{_fmt_mean_std(np.mean(fpd),  np.std(fpd,  ddof=1)):>12}  "
+              f"{_fmt_mean_std(np.mean(accs), np.std(accs, ddof=1)):>12}  "
               f"{np.mean(times):.1f} min")
 
 

@@ -30,9 +30,11 @@ BASELINES = {
 }
 
 SOTA_COLORS = {
-    'ewc':   ('#9B59B6', 'EWC'),
-    'lwf':   ('#27AE60', 'LwF'),
-    'icarl': ('#E74C3C', 'iCaRL'),
+    'ewc':     ('#9B59B6', 'EWC'),
+    'lwf':     ('#27AE60', 'LwF'),
+    'icarl':   ('#E74C3C', 'iCaRL'),
+    'ease':    ('#1ABC9C', 'EASE-ConvNeXt'),
+    'inflora': ('#3498DB', 'InfLoRA-ConvNeXt'),
 }
 
 TASK_NAMES = ['PlantVillage', 'PlantDoc', 'TomatoVillage']
