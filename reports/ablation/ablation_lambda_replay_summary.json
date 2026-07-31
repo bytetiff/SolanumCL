@@ -1,0 +1,74 @@
+{
+  "param": "lambda_replay",
+  "baseline_value": 2.0,
+  "values": {
+    "0.5": {
+      "avg_acc": {
+        "mean": 80.4819,
+        "std": 0.5681,
+        "n": 3
+      },
+      "bwt": {
+        "mean": 4.503,
+        "std": 1.5284,
+        "n": 3
+      },
+      "avg_forgetting": {
+        "mean": 2.641,
+        "std": 0.7546,
+        "n": 3
+      }
+    },
+    "1.0": {
+      "avg_acc": {
+        "mean": 80.4655,
+        "std": 0.5089,
+        "n": 3
+      },
+      "bwt": {
+        "mean": 4.5837,
+        "std": 1.8137,
+        "n": 3
+      },
+      "avg_forgetting": {
+        "mean": 2.5867,
+        "std": 0.7142,
+        "n": 3
+      }
+    },
+    "2.0": {
+      "avg_acc": {
+        "mean": 81.4293,
+        "std": 0.5537,
+        "n": 10
+      },
+      "bwt": {
+        "mean": 9.3654,
+        "std": 0.5638,
+        "n": 10
+      },
+      "avg_forgetting": {
+        "mean": 1.2844,
+        "std": 0.2361,
+        "n": 10
+      }
+    },
+    "5.0": {
+      "avg_acc": {
+        "mean": 79.3785,
+        "std": 0.495,
+        "n": 3
+      },
+      "bwt": {
+        "mean": 8.8333,
+        "std": 1.8261,
+        "n": 3
+      },
+      "avg_forgetting": {
+        "mean": 1.714,
+        "std": 0.6814,
+        "n": 3
+      }
+    }
+  }
+}

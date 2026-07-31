@@ -1,0 +1,88 @@
+
+======================================================================
+  Dataset: PlantVillage
+======================================================================
+
+  Stage 2  (14×14, 384ch):
+  Class                                       n       mean_sv      std_sv
+  --------------------------------------------------------------------
+  Tomato_Late_blight                        285    499.323344  289.629079
+  Tomato_Spider_mites_Two_spotted_spider_mite  251    490.304119  141.464039
+  Tomato__Tomato_mosaic_virus                57    479.007967   75.051714
+  Tomato_Septoria_leaf_spot                 267    453.964854  152.234171
+  Tomato__Target_Spot                       212    408.718535  179.944683
+  Tomato_Leaf_Mold                          144    399.819634  109.396040
+  Tomato__Tomato_YellowLeaf__Curl_Virus     481    305.937528  146.584558
+  Tomato_Bacterial_spot                     319    298.860709  109.899968
+  Tomato_Early_blight                       150    285.316509  117.104362
+  Tomato_healthy                            238    172.403285   42.715443
+
+  Stage 3  (7×7, 768ch):
+  Class                                       n       mean_sv      std_sv
+  --------------------------------------------------------------------
+  Tomato_Late_blight                        285     21.740225    4.398809
+  Tomato_Early_blight                       150     20.142443    4.827968
+  Tomato_Leaf_Mold                          144     18.376398    2.983649
+  Tomato__Tomato_mosaic_virus                57     16.265047    3.788427
+  Tomato_Septoria_leaf_spot                 267     16.004979    3.098457
+  Tomato__Target_Spot                       212     15.721493    2.757189
+  Tomato_Bacterial_spot                     319     13.907381    2.772200
+  Tomato__Tomato_YellowLeaf__Curl_Virus     481     13.239701    1.477905
+  Tomato_Spider_mites_Two_spotted_spider_mite  251     10.338104    1.828987
+  Tomato_healthy                            238      9.545594    2.171346
+
+======================================================================
+  Dataset: PlantDoc
+======================================================================
+
+  Stage 2  (14×14, 384ch):
+  Class                                       n       mean_sv      std_sv
+  --------------------------------------------------------------------
+  Tomato_Bacterial_spot                       7    360.703453  496.379669
+  Tomato__Tomato_mosaic_virus                10    289.142380  280.718731
+  Tomato_Leaf_Mold                            6    254.637105  209.486632
+  Tomato_Septoria_leaf_spot                  11    230.777039  262.690925
+  Tomato_healthy                              8    221.035998  243.719227
+  Tomato_Early_blight                         9    184.078040  310.843505
+  Tomato__Tomato_YellowLeaf__Curl_Virus       6    120.669882   96.773216
+  Tomato_Late_blight                          9    109.101479   64.411386
+
+  Stage 3  (7×7, 768ch):
+  Class                                       n       mean_sv      std_sv
+  --------------------------------------------------------------------
+  Tomato_Late_blight                          9     26.860526    5.161226
+  Tomato_Bacterial_spot                       7     24.049088    8.087024
+  Tomato_Early_blight                         9     22.901831    3.096909
+  Tomato_Leaf_Mold                            6     22.546364    6.981161
+  Tomato_Septoria_leaf_spot                  11     22.369032    5.953969
+  Tomato__Tomato_YellowLeaf__Curl_Virus       6     21.796661    8.597196
+  Tomato__Tomato_mosaic_virus                10     21.237683    7.629239
+  Tomato_healthy                              8     15.042126    5.820525
+
+======================================================================
+  Dataset: TomatoVillage
+======================================================================
+
+  Stage 2  (14×14, 384ch):
+  Class                                       n       mean_sv      std_sv
+  --------------------------------------------------------------------
+  Tomato_Leaf_Miner                         103    643.152726  147.755130
+  Tomato_Magnesium_Deficiency                43    637.077632  204.929002
+  Tomato_Spotted_Wilt_Virus                  51    635.529763  130.049920
+  Tomato_healthy                             22    621.698962  104.234025
+  Tomato_Late_blight                         51    615.379686  208.797848
+  Tomato_Early_blight                        34    578.462463  176.948979
+  Tomato_Nitrogen_Deficiency                 21    551.239514  194.848725
+  Tomato_Potassium_Deficiency                 4    315.554226   73.569644
+
+  Stage 3  (7×7, 768ch):
+  Class                                       n       mean_sv      std_sv
+  --------------------------------------------------------------------
+  Tomato_Potassium_Deficiency                 4     18.247293    5.267028
+  Tomato_Nitrogen_Deficiency                 21     16.434547    6.171414
+  Tomato_Late_blight                         51     13.145850    3.483967
+  Tomato_Magnesium_Deficiency                43     12.747779    3.860722
+  Tomato_Leaf_Miner                         103     12.482051    2.493413
+  Tomato_Early_blight                        34     12.356275    2.897083
+  Tomato_Spotted_Wilt_Virus                  51     12.264676    2.930126
+  Tomato_healthy                             22      9.580770    1.757195

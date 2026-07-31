@@ -1,0 +1,25 @@
+{
+  "device": "cpu",
+  "results": {
+    "SGFR": {
+      "ms_b1": 48.111,
+      "ms_b32": 31.792,
+      "device": "cpu"
+    },
+    "Naive FT": {
+      "ms_b1": 41.291,
+      "ms_b32": 31.692,
+      "device": "cpu"
+    },
+    "GACL": {
+      "ms_b1": 40.611,
+      "ms_b32": 31.549,
+      "device": "cpu"
+    },
+    "EASE": {
+      "ms_b1": 689.392,
+      "ms_b32": 472.718,
+      "device": "cpu"
+    }
+  }
+}

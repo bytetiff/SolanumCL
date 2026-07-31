@@ -4,178 +4,34 @@
     "seed": 42,
     "method": "lwf",
     "device": "xpu",
-    "elapsed_s": 611.4,
+    "elapsed_s": 139.7,
     "accuracy": {
-      "PlantVillage": 99.62562,
-      "PlantDoc": 54.54545,
-      "TomatoVillage": 85.71429
+      "PlantVillage": 53.24459,
+      "PlantDoc": 31.81818,
+      "TomatoVillage": 72.03647
     },
-    "avg_acc": 79.96179,
-    "bwt": -1.70234,
+    "avg_acc": 52.36642,
+    "bwt": -32.37344,
     "forgetting": {
-      "PlantVillage": 0.37438,
-      "PlantDoc": 3.0303
+      "PlantVillage": 45.04992,
+      "PlantDoc": 19.69697
     },
-    "avg_forgetting": 1.70234,
+    "avg_forgetting": 32.37344,
     "R_matrix": [
       [
-        100.0,
-        33.333,
-        16.413
-      ],
-      [
-        99.917,
-        57.576,
+        98.295,
+        37.879,
         17.629
       ],
       [
-        99.626,
-        54.545,
-        85.714
-      ]
-    ]
-  },
-  {
-    "run_id": 2,
-    "seed": 123,
-    "method": "lwf",
-    "device": "xpu",
-    "elapsed_s": 596.1,
-    "accuracy": {
-      "PlantVillage": 99.41764,
-      "PlantDoc": 48.48485,
-      "TomatoVillage": 85.10638
-    },
-    "avg_acc": 77.66962,
-    "bwt": -1.04876,
-    "forgetting": {
-      "PlantVillage": 0.58236,
-      "PlantDoc": 1.51515
-    },
-    "avg_forgetting": 1.04876,
-    "R_matrix": [
-      [
-        100.0,
-        33.333,
-        16.413
-      ],
-      [
-        99.875,
-        50.0,
-        17.933
-      ],
-      [
-        99.418,
-        48.485,
-        85.106
-      ]
-    ]
-  },
-  {
-    "run_id": 3,
-    "seed": 456,
-    "method": "lwf",
-    "device": "xpu",
-    "elapsed_s": 593.0,
-    "accuracy": {
-      "PlantVillage": 99.54243,
-      "PlantDoc": 51.51515,
-      "TomatoVillage": 84.80243
-    },
-    "avg_acc": 78.62,
-    "bwt": -0.22879,
-    "forgetting": {
-      "PlantVillage": 0.45757,
-      "PlantDoc": 0.0
-    },
-    "avg_forgetting": 0.22879,
-    "R_matrix": [
-      [
-        100.0,
-        33.333,
-        16.413
-      ],
-      [
-        99.917,
+        84.193,
         51.515,
-        17.933
+        19.149
       ],
       [
-        99.542,
-        51.515,
-        84.802
-      ]
-    ]
-  },
-  {
-    "run_id": 4,
-    "seed": 789,
-    "method": "lwf",
-    "device": "xpu",
-    "elapsed_s": 594.1,
-    "accuracy": {
-      "PlantVillage": 99.50083,
-      "PlantDoc": 53.0303,
-      "TomatoVillage": 84.80243
-    },
-    "avg_acc": 79.11119,
-    "bwt": 0.50799,
-    "forgetting": {
-      "PlantVillage": 0.49917,
-      "PlantDoc": 0.0
-    },
-    "avg_forgetting": 0.24958,
-    "R_matrix": [
-      [
-        100.0,
-        33.333,
-        16.413
-      ],
-      [
-        99.917,
-        51.515,
-        18.237
-      ],
-      [
-        99.501,
-        53.03,
-        84.802
-      ]
-    ]
-  },
-  {
-    "run_id": 5,
-    "seed": 1000,
-    "method": "lwf",
-    "device": "xpu",
-    "elapsed_s": 597.4,
-    "accuracy": {
-      "PlantVillage": 99.62562,
-      "PlantDoc": 51.51515,
-      "TomatoVillage": 85.71429
-    },
-    "avg_acc": 78.95169,
-    "bwt": -1.70234,
-    "forgetting": {
-      "PlantVillage": 0.37438,
-      "PlantDoc": 3.0303
-    },
-    "avg_forgetting": 1.70234,
-    "R_matrix": [
-      [
-        100.0,
-        33.333,
-        16.413
-      ],
-      [
-        99.917,
-        54.545,
-        17.933
-      ],
-      [
-        99.626,
-        51.515,
-        85.714
+        53.245,
+        31.818,
+        72.036
       ]
     ]
   }

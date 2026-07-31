@@ -4,34 +4,34 @@
     "seed": 42,
     "method": "ewc",
     "device": "xpu",
-    "elapsed_s": 698.1,
+    "elapsed_s": 1327.8,
     "accuracy": {
-      "PlantVillage": 93.30283,
-      "PlantDoc": 50.0,
-      "TomatoVillage": 86.01824
+      "PlantVillage": 43.96839,
+      "PlantDoc": 51.51515,
+      "TomatoVillage": 87.53799
     },
-    "avg_acc": 76.44036,
-    "bwt": -9.38839,
+    "avg_acc": 61.00718,
+    "bwt": -32.90286,
     "forgetting": {
-      "PlantVillage": 6.65557,
-      "PlantDoc": 12.12121
+      "PlantVillage": 55.19967,
+      "PlantDoc": 10.60606
     },
-    "avg_forgetting": 9.38839,
+    "avg_forgetting": 32.90286,
     "R_matrix": [
       [
-        99.958,
-        33.333,
-        16.413
+        99.168,
+        31.818,
+        17.933
       ],
       [
-        98.419,
+        79.867,
         62.121,
-        26.444
+        21.277
       ],
       [
-        93.303,
-        50.0,
-        86.018
+        43.968,
+        51.515,
+        87.538
       ]
     ]
   },
@@ -40,34 +40,34 @@
     "seed": 123,
     "method": "ewc",
     "device": "xpu",
-    "elapsed_s": 690.7,
+    "elapsed_s": 1318.5,
     "accuracy": {
-      "PlantVillage": 93.96839,
-      "PlantDoc": 50.0,
-      "TomatoVillage": 84.80243
+      "PlantVillage": 43.88519,
+      "PlantDoc": 46.9697,
+      "TomatoVillage": 89.3617
     },
-    "avg_acc": 76.25694,
-    "bwt": -10.57077,
+    "avg_acc": 60.0722,
+    "bwt": -32.22848,
     "forgetting": {
-      "PlantVillage": 5.99002,
-      "PlantDoc": 15.15152
+      "PlantVillage": 55.36606,
+      "PlantDoc": 9.09091
     },
-    "avg_forgetting": 10.57077,
+    "avg_forgetting": 32.22848,
     "R_matrix": [
       [
-        99.958,
-        33.333,
+        99.251,
+        27.273,
         16.413
       ],
       [
-        98.794,
-        65.152,
-        26.14
+        90.433,
+        56.061,
+        21.277
       ],
       [
-        93.968,
-        50.0,
-        84.802
+        43.885,
+        46.97,
+        89.362
       ]
     ]
   },
@@ -76,34 +76,34 @@
     "seed": 456,
     "method": "ewc",
     "device": "xpu",
-    "elapsed_s": 688.5,
+    "elapsed_s": 1315.9,
     "accuracy": {
-      "PlantVillage": 94.75874,
-      "PlantDoc": 39.39394,
-      "TomatoVillage": 86.93009
+      "PlantVillage": 60.77371,
+      "PlantDoc": 50.0,
+      "TomatoVillage": 87.23404
     },
-    "avg_acc": 73.69426,
-    "bwt": -13.20589,
+    "avg_acc": 66.00258,
+    "bwt": -28.60006,
     "forgetting": {
-      "PlantVillage": 5.19967,
-      "PlantDoc": 21.21212
+      "PlantVillage": 39.0183,
+      "PlantDoc": 18.18182
     },
-    "avg_forgetting": 13.20589,
+    "avg_forgetting": 28.60006,
     "R_matrix": [
       [
-        99.958,
-        33.333,
-        16.413
+        99.792,
+        31.818,
+        16.717
       ],
       [
-        98.752,
-        60.606,
-        29.787
+        93.386,
+        68.182,
+        21.581
       ],
       [
-        94.759,
-        39.394,
-        86.93
+        60.774,
+        50.0,
+        87.234
       ]
     ]
   },
@@ -112,34 +112,34 @@
     "seed": 789,
     "method": "ewc",
     "device": "xpu",
-    "elapsed_s": 689.9,
+    "elapsed_s": 1317.2,
     "accuracy": {
-      "PlantVillage": 94.71714,
-      "PlantDoc": 43.93939,
-      "TomatoVillage": 86.62614
+      "PlantVillage": 64.76705,
+      "PlantDoc": 46.9697,
+      "TomatoVillage": 86.01824
     },
-    "avg_acc": 75.09422,
-    "bwt": -13.22669,
+    "avg_acc": 65.91833,
+    "bwt": -24.37226,
     "forgetting": {
-      "PlantVillage": 5.24126,
-      "PlantDoc": 21.21212
+      "PlantVillage": 35.10815,
+      "PlantDoc": 13.63636
     },
-    "avg_forgetting": 13.22669,
+    "avg_forgetting": 24.37226,
     "R_matrix": [
       [
-        99.958,
-        33.333,
-        16.413
+        99.875,
+        28.788,
+        17.021
       ],
       [
-        98.71,
-        65.152,
-        28.267
+        88.644,
+        60.606,
+        19.757
       ],
       [
-        94.717,
-        43.939,
-        86.626
+        64.767,
+        46.97,
+        86.018
       ]
     ]
   },
@@ -148,34 +148,214 @@
     "seed": 1000,
     "method": "ewc",
     "device": "xpu",
-    "elapsed_s": 691.4,
+    "elapsed_s": 1315.7,
     "accuracy": {
-      "PlantVillage": 90.97338,
-      "PlantDoc": 50.0,
-      "TomatoVillage": 86.62614
+      "PlantVillage": 51.37271,
+      "PlantDoc": 53.0303,
+      "TomatoVillage": 87.23404
     },
-    "avg_acc": 75.86651,
-    "bwt": -12.82585,
+    "avg_acc": 63.87902,
+    "bwt": -27.05277,
     "forgetting": {
-      "PlantVillage": 8.98502,
-      "PlantDoc": 16.66667
+      "PlantVillage": 48.04493,
+      "PlantDoc": 6.06061
     },
-    "avg_forgetting": 12.82585,
+    "avg_forgetting": 27.05277,
     "R_matrix": [
       [
-        99.958,
-        33.333,
+        99.418,
+        28.788,
+        17.021
+      ],
+      [
+        87.063,
+        59.091,
+        24.316
+      ],
+      [
+        51.373,
+        53.03,
+        87.234
+      ]
+    ]
+  },
+  {
+    "run_id": 6,
+    "seed": 2024,
+    "method": "ewc",
+    "device": "xpu",
+    "elapsed_s": 1316.9,
+    "accuracy": {
+      "PlantVillage": 48.66889,
+      "PlantDoc": 50.0,
+      "TomatoVillage": 89.3617
+    },
+    "avg_acc": 62.67686,
+    "bwt": -34.54848,
+    "forgetting": {
+      "PlantVillage": 50.91514,
+      "PlantDoc": 18.18182
+    },
+    "avg_forgetting": 34.54848,
+    "R_matrix": [
+      [
+        99.584,
+        31.818,
+        15.502
+      ],
+      [
+        88.103,
+        68.182,
+        21.884
+      ],
+      [
+        48.669,
+        50.0,
+        89.362
+      ]
+    ]
+  },
+  {
+    "run_id": 7,
+    "seed": 3141,
+    "method": "ewc",
+    "device": "xpu",
+    "elapsed_s": 1317.9,
+    "accuracy": {
+      "PlantVillage": 42.72047,
+      "PlantDoc": 37.87879,
+      "TomatoVillage": 89.66565
+    },
+    "avg_acc": 56.75497,
+    "bwt": -41.33137,
+    "forgetting": {
+      "PlantVillage": 56.90516,
+      "PlantDoc": 25.75758
+    },
+    "avg_forgetting": 41.33137,
+    "R_matrix": [
+      [
+        99.626,
+        27.273,
+        17.021
+      ],
+      [
+        87.978,
+        63.636,
+        19.757
+      ],
+      [
+        42.72,
+        37.879,
+        89.666
+      ]
+    ]
+  },
+  {
+    "run_id": 8,
+    "seed": 9999,
+    "method": "ewc",
+    "device": "xpu",
+    "elapsed_s": 1320.6,
+    "accuracy": {
+      "PlantVillage": 59.69218,
+      "PlantDoc": 48.48485,
+      "TomatoVillage": 88.44985
+    },
+    "avg_acc": 65.54229,
+    "bwt": -26.61851,
+    "forgetting": {
+      "PlantVillage": 39.60067,
+      "PlantDoc": 13.63636
+    },
+    "avg_forgetting": 26.61851,
+    "R_matrix": [
+      [
+        99.293,
+        28.788,
         16.413
       ],
       [
-        98.586,
-        66.667,
-        29.179
+        90.765,
+        62.121,
+        24.012
       ],
       [
-        90.973,
-        50.0,
-        86.626
+        59.692,
+        48.485,
+        88.45
+      ]
+    ]
+  },
+  {
+    "run_id": 9,
+    "seed": 7777,
+    "method": "ewc",
+    "device": "xpu",
+    "elapsed_s": 1317.4,
+    "accuracy": {
+      "PlantVillage": 51.87188,
+      "PlantDoc": 40.90909,
+      "TomatoVillage": 90.27356
+    },
+    "avg_acc": 61.01818,
+    "bwt": -35.8109,
+    "forgetting": {
+      "PlantVillage": 47.37937,
+      "PlantDoc": 24.24242
+    },
+    "avg_forgetting": 35.8109,
+    "R_matrix": [
+      [
+        99.251,
+        25.758,
+        16.717
+      ],
+      [
+        84.734,
+        65.152,
+        23.404
+      ],
+      [
+        51.872,
+        40.909,
+        90.274
+      ]
+    ]
+  },
+  {
+    "run_id": 10,
+    "seed": 314,
+    "method": "ewc",
+    "device": "xpu",
+    "elapsed_s": 1318.1,
+    "accuracy": {
+      "PlantVillage": 41.84692,
+      "PlantDoc": 39.39394,
+      "TomatoVillage": 88.7538
+    },
+    "avg_acc": 56.66489,
+    "bwt": -38.08425,
+    "forgetting": {
+      "PlantVillage": 57.98669,
+      "PlantDoc": 18.18182
+    },
+    "avg_forgetting": 38.08425,
+    "R_matrix": [
+      [
+        99.834,
+        39.394,
+        16.717
+      ],
+      [
+        92.471,
+        57.576,
+        22.188
+      ],
+      [
+        41.847,
+        39.394,
+        88.754
       ]
     ]
   }

@@ -1,0 +1,31 @@
+{
+  "name": "sgfr-math-auditor",
+  "version": "0.1.0",
+  "description": "Mathematical and experimental audit workflows for SGFR, positive BWT, Class-IL metrics, replay geometry, and leakage checks.",
+  "license": "MIT",
+  "keywords": [
+    "class-incremental-learning",
+    "bwt",
+    "continual-learning",
+    "sgfr",
+    "svd",
+    "feature-replay"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "SGFR Math Auditor",
+    "shortDescription": "Audit positive BWT and SGFR experiments.",
+    "longDescription": "Checks Class-IL metric validity, reconstructs BWT matrices, audits leakage, analyzes replay geometry, SVD energy, prototype drift, margins, and statistical stability.",
+    "developerName": "SGFR Project",
+    "category": "Research",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Use SGFR Math Auditor to reconstruct the accuracy matrix and verify positive BWT.",
+      "Use SGFR Math Auditor to check whether strong positive BWT is caused by leakage, metric mistakes, or real feature-space transfer.",
+      "Use SGFR Math Auditor to analyze why SGFR can improve BWT and final accuracy at the same time."
+    ]
+  }
+}

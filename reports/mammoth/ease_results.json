@@ -1,0 +1,362 @@
+[
+  {
+    "run_id": 1,
+    "seed": 42,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1104.8,
+    "accuracy": {
+      "PlantVillage": 99.12646,
+      "PlantDoc": 62.12121,
+      "TomatoVillage": 63.22188
+    },
+    "avg_acc": 74.82318,
+    "bwt": -1.06956,
+    "forgetting": {
+      "PlantVillage": 0.62396,
+      "PlantDoc": 1.51515
+    },
+    "avg_forgetting": 1.06956,
+    "R_matrix": [
+      [
+        99.75,
+        0.0,
+        0.0
+      ],
+      [
+        99.376,
+        63.636,
+        0.0
+      ],
+      [
+        99.126,
+        62.121,
+        63.222
+      ]
+    ]
+  },
+  {
+    "run_id": 2,
+    "seed": 123,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1102.7,
+    "accuracy": {
+      "PlantVillage": 99.16805,
+      "PlantDoc": 60.60606,
+      "TomatoVillage": 63.52584
+    },
+    "avg_acc": 74.43332,
+    "bwt": -0.35358,
+    "forgetting": {
+      "PlantVillage": 0.70715,
+      "PlantDoc": 0.0
+    },
+    "avg_forgetting": 0.35358,
+    "R_matrix": [
+      [
+        99.875,
+        0.0,
+        0.0
+      ],
+      [
+        99.376,
+        60.606,
+        0.0
+      ],
+      [
+        99.168,
+        60.606,
+        63.526
+      ]
+    ]
+  },
+  {
+    "run_id": 3,
+    "seed": 456,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1103.7,
+    "accuracy": {
+      "PlantVillage": 99.16805,
+      "PlantDoc": 65.15152,
+      "TomatoVillage": 62.91793
+    },
+    "avg_acc": 75.74583,
+    "bwt": -0.27038,
+    "forgetting": {
+      "PlantVillage": 0.54077,
+      "PlantDoc": 0.0
+    },
+    "avg_forgetting": 0.27038,
+    "R_matrix": [
+      [
+        99.709,
+        0.0,
+        0.0
+      ],
+      [
+        99.376,
+        65.152,
+        0.0
+      ],
+      [
+        99.168,
+        65.152,
+        62.918
+      ]
+    ]
+  },
+  {
+    "run_id": 4,
+    "seed": 789,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1104.2,
+    "accuracy": {
+      "PlantVillage": 99.00166,
+      "PlantDoc": 63.63636,
+      "TomatoVillage": 62.00608
+    },
+    "avg_acc": 74.88137,
+    "bwt": -1.78553,
+    "forgetting": {
+      "PlantVillage": 0.54077,
+      "PlantDoc": 3.0303
+    },
+    "avg_forgetting": 1.78553,
+    "R_matrix": [
+      [
+        99.542,
+        0.0,
+        0.0
+      ],
+      [
+        99.251,
+        66.667,
+        0.0
+      ],
+      [
+        99.002,
+        63.636,
+        62.006
+      ]
+    ]
+  },
+  {
+    "run_id": 5,
+    "seed": 1000,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1107.4,
+    "accuracy": {
+      "PlantVillage": 99.08486,
+      "PlantDoc": 63.63636,
+      "TomatoVillage": 62.61398
+    },
+    "avg_acc": 75.11173,
+    "bwt": -0.31198,
+    "forgetting": {
+      "PlantVillage": 0.62396,
+      "PlantDoc": 0.0
+    },
+    "avg_forgetting": 0.31198,
+    "R_matrix": [
+      [
+        99.709,
+        0.0,
+        0.0
+      ],
+      [
+        99.334,
+        63.636,
+        0.0
+      ],
+      [
+        99.085,
+        63.636,
+        62.614
+      ]
+    ]
+  },
+  {
+    "run_id": 6,
+    "seed": 2024,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1107.4,
+    "accuracy": {
+      "PlantVillage": 99.37604,
+      "PlantDoc": 63.63636,
+      "TomatoVillage": 63.22188
+    },
+    "avg_acc": 75.41143,
+    "bwt": -1.74394,
+    "forgetting": {
+      "PlantVillage": 0.45757,
+      "PlantDoc": 3.0303
+    },
+    "avg_forgetting": 1.74394,
+    "R_matrix": [
+      [
+        99.834,
+        0.0,
+        0.0
+      ],
+      [
+        99.501,
+        66.667,
+        0.0
+      ],
+      [
+        99.376,
+        63.636,
+        63.222
+      ]
+    ]
+  },
+  {
+    "run_id": 7,
+    "seed": 3141,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1103.3,
+    "accuracy": {
+      "PlantVillage": 99.16805,
+      "PlantDoc": 65.15152,
+      "TomatoVillage": 60.18237
+    },
+    "avg_acc": 74.83398,
+    "bwt": -0.31198,
+    "forgetting": {
+      "PlantVillage": 0.62396,
+      "PlantDoc": 0.0
+    },
+    "avg_forgetting": 0.31198,
+    "R_matrix": [
+      [
+        99.792,
+        0.0,
+        0.0
+      ],
+      [
+        99.293,
+        65.152,
+        0.0
+      ],
+      [
+        99.168,
+        65.152,
+        60.182
+      ]
+    ]
+  },
+  {
+    "run_id": 8,
+    "seed": 9999,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1105.2,
+    "accuracy": {
+      "PlantVillage": 99.12646,
+      "PlantDoc": 65.15152,
+      "TomatoVillage": 62.91793
+    },
+    "avg_acc": 75.73197,
+    "bwt": -1.84793,
+    "forgetting": {
+      "PlantVillage": 0.66556,
+      "PlantDoc": 3.0303
+    },
+    "avg_forgetting": 1.84793,
+    "R_matrix": [
+      [
+        99.792,
+        0.0,
+        0.0
+      ],
+      [
+        99.376,
+        68.182,
+        0.0
+      ],
+      [
+        99.126,
+        65.152,
+        62.918
+      ]
+    ]
+  },
+  {
+    "run_id": 9,
+    "seed": 7777,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1104.7,
+    "accuracy": {
+      "PlantVillage": 99.29285,
+      "PlantDoc": 65.15152,
+      "TomatoVillage": 62.91793
+    },
+    "avg_acc": 75.78743,
+    "bwt": -0.29118,
+    "forgetting": {
+      "PlantVillage": 0.58236,
+      "PlantDoc": 0.0
+    },
+    "avg_forgetting": 0.29118,
+    "R_matrix": [
+      [
+        99.875,
+        0.0,
+        0.0
+      ],
+      [
+        99.418,
+        65.152,
+        0.0
+      ],
+      [
+        99.293,
+        65.152,
+        62.918
+      ]
+    ]
+  },
+  {
+    "run_id": 10,
+    "seed": 314,
+    "method": "ease",
+    "device": "xpu",
+    "elapsed_s": 1109.7,
+    "accuracy": {
+      "PlantVillage": 99.16805,
+      "PlantDoc": 59.09091,
+      "TomatoVillage": 62.61398
+    },
+    "avg_acc": 73.62431,
+    "bwt": -1.80633,
+    "forgetting": {
+      "PlantVillage": 0.58236,
+      "PlantDoc": 3.0303
+    },
+    "avg_forgetting": 1.80633,
+    "R_matrix": [
+      [
+        99.75,
+        0.0,
+        0.0
+      ],
+      [
+        99.376,
+        62.121,
+        0.0
+      ],
+      [
+        99.168,
+        59.091,
+        62.614
+      ]
+    ]
+  }
+]

@@ -1,0 +1,63 @@
+{
+  "method": "EASE",
+  "n_runs": 10,
+  "accuracy": {
+    "PlantVillage": {
+      "mean": 99.168,
+      "std": 0.098
+    },
+    "PlantDoc": {
+      "mean": 63.333,
+      "std": 2.01
+    },
+    "TomatoVillage": {
+      "mean": 62.614,
+      "std": 0.902
+    }
+  },
+  "avg_accuracy": {
+    "mean": 75.038,
+    "std": 0.645
+  },
+  "bwt": {
+    "mean": -0.979,
+    "std": 0.703
+  },
+  "avg_forgetting": {
+    "mean": 0.979,
+    "std": 0.703
+  },
+  "forgetting_per_task": {
+    "PlantVillage": {
+      "mean": 0.595,
+      "std": 0.067
+    },
+    "PlantDoc": {
+      "mean": 1.364,
+      "std": 1.429
+    }
+  },
+  "mean_R_matrix": [
+    [
+      332.543,
+      0.0,
+      0.0
+    ],
+    [
+      331.226,
+      215.657,
+      0.0
+    ],
+    [
+      330.56,
+      211.111,
+      208.713
+    ]
+  ],
+  "raw_values_summary": {
+    "bwt_min": -1.84793,
+    "bwt_max": -0.27038,
+    "forgetting_min": 0.27038,
+    "forgetting_max": 1.84793
+  }
+}

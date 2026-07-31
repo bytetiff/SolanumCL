@@ -1,0 +1,74 @@
+{
+  "param": "strategy",
+  "baseline_value": "sgfr",
+  "values": {
+    "sgfr": {
+      "avg_acc": {
+        "mean": 81.4293,
+        "std": 0.5537,
+        "n": 10
+      },
+      "bwt": {
+        "mean": 9.3654,
+        "std": 0.5638,
+        "n": 10
+      },
+      "avg_forgetting": {
+        "mean": 1.2844,
+        "std": 0.2361,
+        "n": 10
+      }
+    },
+    "kcenter": {
+      "avg_acc": {
+        "mean": 73.7039,
+        "std": 1.2364,
+        "n": 3
+      },
+      "bwt": {
+        "mean": 2.315,
+        "std": 1.74,
+        "n": 3
+      },
+      "avg_forgetting": {
+        "mean": 5.5253,
+        "std": 0.9978,
+        "n": 3
+      }
+    },
+    "random": {
+      "avg_acc": {
+        "mean": 81.8785,
+        "std": 0.4567,
+        "n": 3
+      },
+      "bwt": {
+        "mean": 9.577,
+        "std": 0.4438,
+        "n": 3
+      },
+      "avg_forgetting": {
+        "mean": 1.52,
+        "std": 0.3166,
+        "n": 3
+      }
+    },
+    "spectral_weighted": {
+      "avg_acc": {
+        "mean": 81.8357,
+        "std": 0.236,
+        "n": 3
+      },
+      "bwt": {
+        "mean": 9.5467,
+        "std": 1.6725,
+        "n": 3
+      },
+      "avg_forgetting": {
+        "mean": 1.411,
+        "std": 0.281,
+        "n": 3
+      }
+    }
+  }
+}

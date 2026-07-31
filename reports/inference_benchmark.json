@@ -1,0 +1,27 @@
+{
+  "device": "xpu",
+  "results": {
+    "SGFR": {
+      "ms_b1": 7.672,
+      "ms_b32": 0.474,
+      "device": "xpu"
+    },
+    "Naive FT": {
+      "ms_b1": 7.643,
+      "ms_b32": 0.457,
+      "device": "xpu"
+    },
+    "GACL": {},
+    "EASE": {},
+    "FeCAM": {
+      "ms_b1": 14.404,
+      "ms_b32": 0.888,
+      "device": "xpu"
+    },
+    "DER++": {
+      "ms_b1": 7.636,
+      "ms_b32": 0.457,
+      "device": "xpu"
+    }
+  }
+}
